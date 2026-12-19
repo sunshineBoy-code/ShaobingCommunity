@@ -18,7 +18,7 @@ electronLanguages:
   - zh-CN
   - en-US
 win:
-  executableName: 烧饼社区
+  executableName: ShaobingCommunity
   icon: build/icon.ico
   target:
     - target: nsis
@@ -44,3 +44,4 @@ publish:
   provider: github
   owner: sunshineBoy-code
   repo: ShaobingCommunity
+  releaseType: release
