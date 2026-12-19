@@ -119,7 +119,10 @@ app.whenReady().then(() => {
 
   windowManager = new MainWindowManager()
   updater = new AppAutoUpdater(windowManager)
-  bossKey = new BossKeyManager(windowManager)
+  bossKey = new BossKeyManager(windowManager, () => {
+    windowManager.sendToRenderer('shaobing:open-settings', 'update')
+    void updater.checkForUpdates(false)
+  })
   registerIpcHandlers()
   windowManager.open()
   bossKey.init()

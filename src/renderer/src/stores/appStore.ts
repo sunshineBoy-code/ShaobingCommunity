@@ -474,6 +474,10 @@ export const useAppStore = defineStore('app', () => {
       openUrlInReader(title, url)
     })
 
+    window.shaobing.onOpenSettings((tab) => {
+      openSettingsModal(tab)
+    })
+
     window.shaobing.onUpdateState((state) => {
       updateState.value = state
     })
