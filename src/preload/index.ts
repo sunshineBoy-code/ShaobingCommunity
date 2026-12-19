@@ -26,6 +26,14 @@ const api: ShaobingBridge = {
     ipcRenderer.on('shaobing:open-url', listener)
     return () => ipcRenderer.removeListener('shaobing:open-url', listener)
   },
+  onOpenSettings: (handler) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      tab: 'theme' | 'bosskey' | 'update'
+    ) => handler(tab)
+    ipcRenderer.on('shaobing:open-settings', listener)
+    return () => ipcRenderer.removeListener('shaobing:open-settings', listener)
+  },
   onUpdateState: (handler: (state: UpdateState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: UpdateState) => handler(state)
     ipcRenderer.on('shaobing:update-state', listener)

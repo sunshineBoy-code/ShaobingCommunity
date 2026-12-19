@@ -90,5 +90,6 @@ export interface ShaobingBridge {
   setBossKeyConfig: (config: BossKeyConfig) => Promise<BossKeyResult>
   triggerBossKey: () => Promise<void>
   onOpenUrl: (handler: (payload: { title: string; url: string }) => void) => () => void
+  onOpenSettings: (handler: (tab: 'theme' | 'bosskey' | 'update') => void) => () => void
   onUpdateState: (handler: (state: UpdateState) => void) => () => void
 }

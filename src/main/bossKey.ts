@@ -16,9 +16,11 @@ export class BossKeyManager {
   private registeredAccelerator = ''
   private tray: Tray | null = null
   private hiddenByBossKey = false
+  private onCheckUpdates?: () => void
 
-  constructor(windowManager: MainWindowManager) {
+  constructor(windowManager: MainWindowManager, onCheckUpdates?: () => void) {
     this.windowManager = windowManager
+    this.onCheckUpdates = onCheckUpdates
     this.configPath = join(app.getPath('userData'), 'shaobing-bosskey.json')
     this.loadConfig()
   }
@@ -81,6 +83,13 @@ export class BossKeyManager {
         label: this.hiddenByBossKey ? `显示烧饼社区${keyLabel}` : `隐藏窗口${keyLabel}`,
         click: () => this.toggleVisibility()
       },
+      {
+        label: `检查更新 (v${app.getVersion()})`,
+        click: () => {
+          this.showWindow()
+          this.onCheckUpdates?.()
+        }
+      },
       { type: 'separator' },
       {
         label: '退出烧饼社区',
@@ -88,6 +97,21 @@ export class BossKeyManager {
       }
     ])
     this.tray.setContextMenu(menu)
+  }
+
+  public showWindow(): void {
+    const win = this.windowManager.getWindow()
+    if (!win) {
+      this.windowManager.open()
+    } else {
+      win.setSkipTaskbar(false)
+      if (win.isMinimized()) win.restore()
+      win.show()
+      win.focus()
+      win.webContents.setAudioMuted(false)
+    }
+    this.hiddenByBossKey = false
+    this.updateTrayMenu()
   }
 
   public init(): void {
