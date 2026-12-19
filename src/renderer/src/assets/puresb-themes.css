@@ -1,0 +1,2863 @@
+/* ==========================================================================
+   Linux.sb Apple UI — Inspired by Apple HIG (macOS Sequoia & iOS)
+   All rules scoped under html.lsb-apple-enabled for instant toggleable styling
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Design Tokens & Accent Colors
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled {
+  /* Typography */
+  --lsb-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --lsb-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --lsb-font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --lsb-radius-xl: 18px;
+  --lsb-radius-lg: 14px;
+  --lsb-radius-md: 10px;
+  --lsb-radius-sm: 8px;
+  --lsb-radius-pill: 9999px;
+
+  /* Motion */
+  --lsb-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --lsb-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Light Palette (Apple System Colors) */
+  --lsb-bg: #f5f5f7;
+  --lsb-bg-elevated: rgba(255, 255, 255, 0.88);
+  --lsb-bg-solid: #ffffff;
+  --lsb-bg-secondary: #f2f2f7;
+  --lsb-bg-tertiary: rgba(118, 118, 128, 0.10);
+  --lsb-bg-hover: rgba(118, 118, 128, 0.08);
+  --lsb-glass-nav: rgba(255, 255, 255, 0.72);
+  --lsb-glass-card: rgba(255, 255, 255, 0.82);
+
+  --lsb-text: #1d1d1f;
+  --lsb-text-secondary: #6e6e73;
+  --lsb-text-tertiary: #86868b;
+  --lsb-text-quaternary: #aeaeb2;
+
+  --lsb-border: rgba(0, 0, 0, 0.07);
+  --lsb-border-strong: rgba(0, 0, 0, 0.12);
+  --lsb-separator: rgba(60, 60, 67, 0.10);
+
+  --lsb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --lsb-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 24px rgba(0, 0, 0, 0.045);
+  --lsb-shadow-float: 0 4px 16px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --lsb-shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.10), 0 1px 1px rgba(0, 0, 0, 0.04);
+
+  /* Default Accent: Apple Blue */
+  --lsb-accent: #0071e3;
+  --lsb-accent-hover: #0077ed;
+  --lsb-accent-fg: #ffffff;
+  --lsb-accent-soft: rgba(0, 113, 227, 0.10);
+  --lsb-accent-ring: rgba(0, 113, 227, 0.28);
+  --lsb-nav-inset: rgba(255, 255, 255, 0.35);
+
+  /* Semantic Colors */
+  --lsb-green: #34c759;
+  --lsb-green-soft: rgba(52, 199, 89, 0.12);
+  --lsb-red: #ff3b30;
+  --lsb-red-soft: rgba(255, 59, 48, 0.12);
+  --lsb-orange: #ff9500;
+  --lsb-orange-soft: rgba(255, 149, 0, 0.12);
+
+  /* Map onto Linux.sb native CSS variables */
+  --bg: var(--lsb-bg) !important;
+  --panel: var(--lsb-bg-solid) !important;
+  --line: var(--lsb-border) !important;
+  --line-soft: var(--lsb-separator) !important;
+  --text: var(--lsb-text) !important;
+  --text-muted: var(--lsb-text-secondary) !important;
+  --text-subtle: var(--lsb-text-tertiary) !important;
+  --text-disabled: var(--lsb-text-quaternary) !important;
+  --brand: var(--lsb-accent) !important;
+  --brand-hover: var(--lsb-accent-hover) !important;
+  --brand-soft: var(--lsb-accent-soft) !important;
+  --success: var(--lsb-green) !important;
+  --success-soft: var(--lsb-green-soft) !important;
+  --danger: var(--lsb-red) !important;
+  --danger-soft: var(--lsb-red-soft) !important;
+  --warning: var(--lsb-orange) !important;
+  --warning-soft: var(--lsb-orange-soft) !important;
+  --info: var(--lsb-accent) !important;
+  --info-soft: var(--lsb-accent-soft) !important;
+  --focus-ring: var(--lsb-accent-ring) !important;
+  --radius: var(--lsb-radius-lg) !important;
+  --radius-sm: var(--lsb-radius-sm) !important;
+  --font-mono: var(--lsb-font-mono) !important;
+}
+
+/* Dark Mode Palette (auto-sync with linux.sb dark attributes or forced dark) */
+html.lsb-apple-enabled[data-lsb-appearance="dark"],
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"],
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-dark-mode-theme="dark"],
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-themes-color-mode="dark"] {
+  --lsb-bg: #000000;
+  --lsb-bg-elevated: rgba(28, 28, 30, 0.88);
+  --lsb-bg-solid: #1c1c1e;
+  --lsb-bg-secondary: #2c2c2e;
+  --lsb-bg-tertiary: rgba(118, 118, 128, 0.24);
+  --lsb-bg-hover: rgba(255, 255, 255, 0.06);
+  --lsb-glass-nav: rgba(28, 28, 30, 0.72);
+  --lsb-glass-card: rgba(28, 28, 30, 0.80);
+
+  --lsb-text: #f5f5f7;
+  --lsb-text-secondary: #98989d;
+  --lsb-text-tertiary: #636366;
+  --lsb-text-quaternary: #48484a;
+
+  --lsb-border: rgba(255, 255, 255, 0.09);
+  --lsb-border-strong: rgba(255, 255, 255, 0.16);
+  --lsb-separator: rgba(255, 255, 255, 0.08);
+
+  --lsb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --lsb-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45);
+  --lsb-shadow-float: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --lsb-shadow-segment: 0 2px 6px rgba(0, 0, 0, 0.45);
+
+  --lsb-accent: #0a84ff;
+  --lsb-accent-hover: #409cff;
+  --lsb-accent-fg: #ffffff;
+  --lsb-accent-soft: rgba(10, 132, 255, 0.18);
+  --lsb-accent-ring: rgba(10, 132, 255, 0.36);
+  --lsb-nav-inset: rgba(255, 255, 255, 0.06);
+
+  --lsb-green: #30d158;
+  --lsb-green-soft: rgba(48, 209, 88, 0.18);
+  --lsb-red: #ff453a;
+  --lsb-red-soft: rgba(255, 69, 58, 0.18);
+  --lsb-orange: #ff9f0a;
+  --lsb-orange-soft: rgba(255, 159, 10, 0.18);
+
+  color-scheme: dark;
+}
+
+/* Default Desktop Balance: align top bar + (left-fixed sidebar + main content) to the EXACT same left & right edges */
+html.lsb-apple-enabled .top .bar {
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  box-sizing: border-box !important;
+}
+
+@media (min-width: 1536px) {
+  html.lsb-apple-enabled:has(.forum-enhancements-left-fixed) .top .bar {
+    max-width: calc(var(--forum-enhancements-page-width, 1200px) + 176px) !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  html.lsb-apple-enabled main.wrap:has(.forum-enhancements-left-fixed) {
+    max-width: calc(var(--forum-enhancements-page-width, 1200px) + 176px) !important;
+    padding-left: 176px !important;
+    padding-right: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  html.lsb-apple-enabled .forum-enhancements-left-fixed {
+    left: max(12px, calc((100vw - var(--forum-enhancements-page-width, 1200px) - 176px) / 2)) !important;
+  }
+}
+
+/* Full-Width Fluid Mode (100% viewport adaptation across ALL pages, exact 16px left & right alignment) */
+html.lsb-apple-enabled[data-lsb-width="wide"] {
+  --forum-enhancements-page-width: calc(100vw - 32px) !important;
+}
+
+html.lsb-apple-enabled[data-lsb-width="wide"] .top {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-width="wide"] .top .bar {
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  box-sizing: border-box !important;
+}
+
+html.lsb-apple-enabled[data-lsb-width="wide"] main.wrap {
+  max-width: 100% !important;
+  width: 100% !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  box-sizing: border-box !important;
+}
+
+html.lsb-apple-enabled[data-lsb-width="wide"] .forum-enhancements-page-content,
+html.lsb-apple-enabled[data-lsb-width="wide"] .home-shell,
+html.lsb-apple-enabled[data-lsb-width="wide"] .forum-layout,
+html.lsb-apple-enabled[data-lsb-width="wide"] .forum-main,
+html.lsb-apple-enabled[data-lsb-width="wide"] .search-page .forum-main,
+html.lsb-apple-enabled[data-lsb-width="wide"] .main-panel,
+html.lsb-apple-enabled[data-lsb-width="wide"] .meilisearch-search-page,
+html.lsb-apple-enabled[data-lsb-width="wide"] .invite-center-page,
+html.lsb-apple-enabled[data-lsb-width="wide"] .gacha-center-page,
+html.lsb-apple-enabled[data-lsb-width="wide"] .gacha-profile-page,
+html.lsb-apple-enabled[data-lsb-width="wide"] .forum-oauth-workspace {
+  max-width: 100% !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+@media (min-width: 1536px) {
+  html.lsb-apple-enabled[data-lsb-width="wide"] {
+    --forum-enhancements-page-width: calc(100vw - 210px) !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] main.wrap:has(.forum-enhancements-left-fixed) {
+    padding-left: 194px !important;
+    padding-right: 16px !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .forum-enhancements-left-fixed {
+    left: 16px !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  html.lsb-apple-enabled[data-lsb-width="wide"] .forum-layout.forum-layout-has-sidebar {
+    grid-template-columns: minmax(0, 1fr) 256px !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] aside.sidebar {
+    width: 256px !important;
+  }
+
+  /* Wide mode top bar: place search box right between Brand (left) and Top Menu (right) */
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top .bar {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top .bar-left,
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top .bar-right {
+    display: contents !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top .brand {
+    order: 1 !important;
+    flex-shrink: 0 !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top form.meilisearch-search-top-form {
+    order: 2 !important;
+    margin: 0 auto !important;
+    width: min(480px, 36vw) !important;
+    max-width: 640px !important;
+    height: 36px !important;
+    flex: 0 1 480px !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top form.meilisearch-search-top-form input[type="search"] {
+    width: 100% !important;
+    flex: 1 1 auto !important;
+    font-size: 14px !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top .bar-left-actions {
+    order: 3 !important;
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+  }
+
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top .bar-action-group-after-search {
+    order: 4 !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+/* True viewport-center alignment for the search box on >=1440px screens */
+@media (min-width: 1440px) {
+  html.lsb-apple-enabled[data-lsb-width="wide"] .top form.meilisearch-search-top-form {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    margin: 0 !important;
+    width: min(600px, 38vw) !important;
+    max-width: 640px !important;
+    height: 36px !important;
+    z-index: 2 !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Base Typography & Canvas
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled,
+html.lsb-apple-enabled body {
+  font-family: var(--lsb-font-sans) !important;
+  background-color: var(--lsb-bg) !important;
+  color: var(--lsb-text) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html.lsb-apple-enabled a {
+  transition: color 0.18s var(--lsb-ease), background-color 0.18s var(--lsb-ease),
+    border-color 0.18s var(--lsb-ease), transform 0.18s var(--lsb-ease);
+}
+
+html.lsb-apple-enabled ::selection {
+  background: var(--lsb-accent-soft);
+  color: var(--lsb-accent);
+}
+
+/* --------------------------------------------------------------------------
+   3. Translucent Sticky Navigation Bar (.top > .bar)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .top {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 900 !important;
+  background: var(--lsb-glass-nav) !important;
+  border-bottom: 1px solid var(--lsb-border) !important;
+  box-shadow: 0 1px 0 var(--lsb-nav-inset) inset, var(--lsb-shadow-sm) !important;
+  transition: background-color 0.25s var(--lsb-ease);
+}
+
+html.lsb-apple-enabled:not([data-lsb-glass="off"]) .top {
+  -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
+  backdrop-filter: saturate(180%) blur(20px) !important;
+}
+
+html.lsb-apple-enabled .top .bar {
+  height: 54px !important;
+  gap: 14px;
+}
+
+html.lsb-apple-enabled .top .brand {
+  font-family: var(--lsb-font-display) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  color: var(--lsb-text) !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html.lsb-apple-enabled .forum-enhancements-top-menu {
+  gap: 4px !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-top-menu a.forum-link,
+html.lsb-apple-enabled .top .bar-left-actions a {
+  padding: 6px 11px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: var(--lsb-text-secondary) !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-top-menu a.forum-link:hover,
+html.lsb-apple-enabled .top .bar-left-actions a:hover {
+  color: var(--lsb-text) !important;
+  background: var(--lsb-bg-hover) !important;
+}
+
+/* Spotlight-style Search Bar */
+html.lsb-apple-enabled form.meilisearch-search-top-form {
+  width: 220px !important;
+  height: 34px !important;
+  background: var(--lsb-bg-tertiary) !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  padding: 2px 6px 2px 14px !important;
+  transition: background-color 0.2s var(--lsb-ease), border-color 0.2s var(--lsb-ease),
+    box-shadow 0.2s var(--lsb-ease), width 0.25s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled form.meilisearch-search-top-form:focus-within {
+  background: var(--lsb-bg-solid) !important;
+  border-color: var(--lsb-accent) !important;
+  box-shadow: 0 0 0 3.5px var(--lsb-accent-ring) !important;
+}
+
+html.lsb-apple-enabled form.meilisearch-search-top-form input[type="search"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--lsb-text) !important;
+  font-size: 13.5px !important;
+  outline: none !important;
+}
+
+html.lsb-apple-enabled form.meilisearch-search-top-form input[type="search"]::placeholder {
+  color: var(--lsb-text-tertiary) !important;
+}
+
+html.lsb-apple-enabled form.meilisearch-search-top-form button[type="submit"] {
+  border-radius: var(--lsb-radius-pill) !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--lsb-text-secondary) !important;
+  transition: background-color 0.18s var(--lsb-ease), color 0.18s var(--lsb-ease) !important;
+}
+
+/* Hide native top-bar color scheme toggle (managed via PureSB popup instead) */
+html.lsb-apple-enabled a.color-scheme-top-link,
+html.lsb-apple-enabled .color-scheme-top-link {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. Main Layout & macOS Floating Cards
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled main.wrap {
+  padding-top: 18px !important;
+  padding-bottom: 40px !important;
+}
+
+/* .home-shell is the native padded outer container (24px padding) */
+html.lsb-apple-enabled .home-shell {
+  background: var(--lsb-bg-solid) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-xl) !important;
+  box-shadow: var(--lsb-shadow-card) !important;
+  padding: 22px 24px !important;
+}
+
+@media (max-width: 720px) {
+  html.lsb-apple-enabled .home-shell {
+    padding: 16px 14px !important;
+    border-radius: var(--lsb-radius-lg) !important;
+  }
+}
+
+/* Keep .main-panel borderless & unboxed inside .home-shell so subpages
+   (邀请中心 / 称号中心 / 应用接入 / 登录页) never hug a 0px-padded border */
+html.lsb-apple-enabled .main-panel {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+html.lsb-apple-enabled .card,
+html.lsb-apple-enabled .sidebar-card,
+html.lsb-apple-enabled .forum-enhancements-left-navigation,
+html.lsb-apple-enabled .reply-panel,
+html.lsb-apple-enabled .topic-form-panel {
+  background: var(--lsb-bg-solid) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-xl) !important;
+  box-shadow: var(--lsb-shadow-card) !important;
+}
+
+html.lsb-apple-enabled .reply-panel,
+html.lsb-apple-enabled .topic-form-panel {
+  padding: 18px 20px !important;
+}
+
+/* Secondary cards inside subpages (邀请中心 / 称号中心 / 应用接入) */
+html.lsb-apple-enabled .form-panel,
+html.lsb-apple-enabled .gacha-market-section,
+html.lsb-apple-enabled .gacha-forge-panel,
+html.lsb-apple-enabled .gacha-recycle-panel,
+html.lsb-apple-enabled .gacha-recipe-panel,
+html.lsb-apple-enabled .forum-oauth-client,
+html.lsb-apple-enabled .invite-center-admin-panel {
+  border-radius: var(--lsb-radius-lg) !important;
+  border-color: var(--lsb-border) !important;
+}
+
+/* Topic bottom "推荐节点" card with proper inner padding */
+html.lsb-apple-enabled .node-popular {
+  margin-top: 20px !important;
+  padding: 16px 18px !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-lg) !important;
+  box-shadow: none !important;
+}
+
+html.lsb-apple-enabled .node-popular .node-popular-link {
+  background: var(--lsb-bg-solid) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  padding: 5px 12px !important;
+  box-shadow: var(--lsb-shadow-sm);
+}
+
+html.lsb-apple-enabled .node-popular .node-popular-link:hover {
+  border-color: var(--lsb-accent) !important;
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled:not([data-lsb-glass="off"]) .sidebar-card,
+html.lsb-apple-enabled:not([data-lsb-glass="off"]) .forum-enhancements-left-navigation {
+  background: var(--lsb-glass-card) !important;
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+}
+
+/* --------------------------------------------------------------------------
+   5. Left Sidebar — macOS Finder / System Settings Style
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .forum-enhancements-left-fixed {
+  top: 73px !important;
+  max-height: calc(100dvh - 85px) !important;
+  width: 164px !important;
+  gap: 12px !important;
+}
+
+html.lsb-apple-enabled nav.forum-enhancements-left-navigation {
+  padding: 0 !important;
+}
+
+html.lsb-apple-enabled nav.forum-enhancements-left-navigation ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px !important;
+}
+
+html.lsb-apple-enabled nav.forum-enhancements-left-navigation li {
+  border-bottom: none !important;
+}
+
+html.lsb-apple-enabled nav.forum-enhancements-left-navigation li a {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  border-radius: var(--lsb-radius-md) !important;
+  padding: 6px 8px !important;
+  min-height: 30px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--lsb-text-secondary) !important;
+  border: none !important;
+  transition: background-color 0.16s var(--lsb-ease), color 0.16s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled nav.forum-enhancements-left-navigation li a:hover {
+  background: var(--lsb-bg-hover) !important;
+  color: var(--lsb-text) !important;
+}
+
+html.lsb-apple-enabled nav.forum-enhancements-left-navigation li a.active,
+html.lsb-apple-enabled nav.forum-enhancements-left-navigation li.active > a {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+  font-weight: 600 !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-left-dot {
+  width: 6px !important;
+  height: 6px !important;
+  flex: 0 0 6px !important;
+  border-radius: 50% !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-left-name {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-left-count {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 5px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-bg-tertiary) !important;
+  color: var(--lsb-text-tertiary) !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-left-announcements,
+html.lsb-apple-enabled .daily_star_card {
+  border-radius: var(--lsb-radius-lg) !important;
+}
+
+html.lsb-apple-enabled .daily_star_card .quick-wrap {
+  padding: 12px 10px !important;
+}
+
+html.lsb-apple-enabled .daily_star_user {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  border-radius: var(--lsb-radius-md) !important;
+  padding: 4px !important;
+  margin: 6px -4px 0 !important;
+}
+
+html.lsb-apple-enabled .daily_star_user:hover {
+  background: var(--lsb-bg-hover) !important;
+}
+
+html.lsb-apple-enabled .daily_star_info {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+html.lsb-apple-enabled .daily_star_info strong {
+  display: block !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  line-height: 1.35 !important;
+}
+
+/* Focus mode: optionally hide left star/announcement widgets */
+html.lsb-apple-enabled[data-lsb-focus="on"] .forum-enhancements-left-announcements,
+html.lsb-apple-enabled[data-lsb-focus="on"] .daily_star_card,
+html.lsb-apple-enabled[data-lsb-focus="on"] .forum-enhancements-left-fixed > .card {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. Homepage Toolbar — Clean Apple Pill Tabs
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .topic-toolbar {
+  padding: 0 0 12px !important;
+  border-bottom: 1px solid var(--lsb-separator) !important;
+  background: transparent !important;
+}
+
+html.lsb-apple-enabled .topic-toolbar .tab-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html.lsb-apple-enabled .topic-toolbar a.tab {
+  border-radius: var(--lsb-radius-sm) !important;
+  padding: 5px 11px !important;
+  margin-left: 0 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--lsb-text-secondary) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  transition: all 0.18s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled .topic-toolbar a.tab:hover {
+  color: var(--lsb-text) !important;
+  background: var(--lsb-bg-hover) !important;
+}
+
+html.lsb-apple-enabled .topic-toolbar a.tab.active,
+html.lsb-apple-enabled .topic-toolbar a.tab[aria-current="page"] {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+  font-weight: 600 !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Topic List — Clean Spacing, Soft Hover & Pill Metadata
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled ul.post-list {
+  padding: 4px 0 !important;
+}
+
+html.lsb-apple-enabled ul.post-list > li.post-item {
+  padding: 14px 12px !important;
+  margin: 0 -12px !important;
+  border-radius: var(--lsb-radius-md) !important;
+  border-bottom: 1px solid var(--lsb-separator) !important;
+  transition: background-color 0.18s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled ul.post-list > li.post-item:last-child {
+  border-bottom: none !important;
+}
+
+html.lsb-apple-enabled ul.post-list > li.post-item:hover {
+  background-color: var(--lsb-bg-hover) !important;
+}
+
+html.lsb-apple-enabled ul.post-list > li.post-item.topic-pinned {
+  background-color: transparent !important;
+}
+
+html.lsb-apple-enabled ul.post-list > li.post-item.topic-pinned:hover {
+  background-color: var(--lsb-bg-hover) !important;
+}
+
+html.lsb-apple-enabled .post-avatar {
+  border-radius: 50% !important;
+  background: var(--lsb-bg-tertiary) !important;
+  overflow: visible !important;
+}
+
+html.lsb-apple-enabled .post-avatar .avatar-profile-link,
+html.lsb-apple-enabled .user-avatar-big,
+html.lsb-apple-enabled .daily_star_avatar {
+  border-radius: 50% !important;
+}
+
+html.lsb-apple-enabled .dog_logic-forum-frame {
+  --dog_logic-frame-radius: 50% !important;
+  border-radius: 50% !important;
+}
+
+html.lsb-apple-enabled .post-avatar img.avatar-img,
+html.lsb-apple-enabled .user-avatar-big img.avatar-img,
+html.lsb-apple-enabled .daily_star_avatar img.avatar-img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+  box-shadow: 0 0 0 1px var(--lsb-border), var(--lsb-shadow-sm) !important;
+  transition: transform 0.2s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .online-users-host .online-users-dot {
+  right: 0 !important;
+  bottom: 0 !important;
+  border: 2px solid var(--lsb-bg-solid) !important;
+  background: var(--lsb-green) !important;
+  z-index: 2 !important;
+}
+
+html.lsb-apple-enabled .post-avatar a:hover img.avatar-img {
+  transform: scale(1.06);
+}
+
+html.lsb-apple-enabled .post-title-row a.post-title {
+  font-family: var(--lsb-font-display) !important;
+  font-size: 15.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  line-height: 1.45 !important;
+  color: var(--lsb-text) !important;
+}
+
+html.lsb-apple-enabled .post-title-row a.post-title:hover {
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .post-title-row a.post-title:visited {
+  color: var(--lsb-text-secondary) !important;
+}
+
+html.lsb-apple-enabled .post-meta {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 6px 8px !important;
+  margin-top: 6px !important;
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+  color: var(--lsb-text-tertiary) !important;
+}
+
+html.lsb-apple-enabled .post-meta span:not(.node-list-tags),
+html.lsb-apple-enabled .post-meta a {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  vertical-align: middle !important;
+  line-height: 1.4 !important;
+}
+
+html.lsb-apple-enabled .post-meta svg.meta-icon {
+  flex-shrink: 0 !important;
+  vertical-align: middle !important;
+}
+
+html.lsb-apple-enabled a.post-forum-badge,
+html.lsb-apple-enabled span.topic-badge,
+html.lsb-apple-enabled .node-topic-tags a,
+html.lsb-apple-enabled .user-uid-badge,
+html.lsb-apple-enabled .topic-op-badge {
+  border-radius: var(--lsb-radius-pill) !important;
+  padding: 2px 9px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  border: none !important;
+}
+
+html.lsb-apple-enabled a.post-forum-badge {
+  background: var(--lsb-bg-tertiary) !important;
+  color: var(--lsb-text-secondary) !important;
+}
+
+html.lsb-apple-enabled a.post-forum-badge:hover {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled span.topic-badge.pinned {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+  font-weight: 600 !important;
+}
+
+html.lsb-apple-enabled .post-list-stats {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(46px, auto)) !important;
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  gap: 10px !important;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px !important;
+  color: var(--lsb-text-tertiary) !important;
+}
+
+html.lsb-apple-enabled .post-list-stats > span {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+}
+
+html.lsb-apple-enabled .post-list-stats strong {
+  display: block !important;
+  min-width: 28px;
+  padding: 1px 8px;
+  border-radius: var(--lsb-radius-pill);
+  background: var(--lsb-bg-tertiary);
+  color: var(--lsb-accent) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. Topic Detail Page — Apple Newsroom / Notes Reading Experience
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .main-panel > .breadcrumb {
+  padding: 0 0 10px !important;
+  font-size: 12.5px !important;
+  color: var(--lsb-text-tertiary) !important;
+  border-bottom: 1px solid var(--lsb-separator) !important;
+}
+
+html.lsb-apple-enabled .post-topic-title {
+  padding: 16px 0 14px !important;
+  border-bottom: 1px solid var(--lsb-separator) !important;
+}
+
+html.lsb-apple-enabled h1.post-content-title {
+  font-family: var(--lsb-font-display) !important;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.022em !important;
+  line-height: 1.35 !important;
+  color: var(--lsb-text) !important;
+}
+
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry:not(.quote-threads-child):not(.quick-reply-new-reply):not(.post-highlight) {
+  padding: 18px 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* Newly posted reply & highlighted reply — keep generous inner padding so avatar & text never hug left border */
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.quick-reply-new-reply:not(.quote-threads-child),
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.post-highlight:not(.quote-threads-child) {
+  margin: 10px 0 !important;
+  padding: 16px 18px !important;
+  border: 1px solid var(--lsb-accent-ring) !important;
+  border-radius: var(--lsb-radius-lg) !important;
+  background: var(--lsb-accent-soft) !important;
+}
+
+/* Nested / threaded replies (.quote-threads-child) — soft indented Apple sub-card */
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.quote-threads-child,
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.quote-threads-child.quick-reply-new-reply {
+  margin: 6px 0 8px 42px !important;
+  padding: 12px 16px !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-md) !important;
+  background: var(--lsb-bg-secondary) !important;
+}
+
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.quote-threads-child.quick-reply-new-reply {
+  border-color: var(--lsb-accent-ring) !important;
+  background: var(--lsb-accent-soft) !important;
+}
+
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.quote-threads-child::before {
+  display: none !important;
+}
+
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.quote-threads-child.post-highlight {
+  background: var(--lsb-accent-soft) !important;
+  border-color: var(--lsb-accent-ring) !important;
+}
+
+html.lsb-apple-enabled .quote-threads-toggle-row {
+  margin: 2px 0 10px 42px !important;
+  padding: 4px 0 6px 4px !important;
+  border-left: none !important;
+}
+
+@media (max-width: 720px) {
+  html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry.quote-threads-child,
+  html.lsb-apple-enabled .quote-threads-toggle-row {
+    margin-left: 20px !important;
+  }
+}
+
+html.lsb-apple-enabled ul.post-list.topic-post-list > li.post-item.post-entry:hover {
+  background-color: transparent !important;
+}
+
+html.lsb-apple-enabled .post-content {
+  font-size: 15px !important;
+  line-height: 1.78 !important;
+  letter-spacing: -0.005em;
+  color: var(--lsb-text) !important;
+}
+
+html.lsb-apple-enabled .post-content p {
+  margin: 0.85em 0 !important;
+}
+
+html.lsb-apple-enabled .post-content a {
+  color: var(--lsb-accent) !important;
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+html.lsb-apple-enabled .post-content a:hover {
+  border-bottom-color: var(--lsb-accent);
+}
+
+html.lsb-apple-enabled .post-content blockquote {
+  margin: 14px 0 !important;
+  padding: 12px 16px !important;
+  border-left: 3.5px solid var(--lsb-accent) !important;
+  border-radius: 0 var(--lsb-radius-md) var(--lsb-radius-md) 0 !important;
+  background: var(--lsb-bg-secondary) !important;
+  color: var(--lsb-text-secondary) !important;
+}
+
+html.lsb-apple-enabled .post-content pre {
+  padding: 16px 18px !important;
+  border-radius: var(--lsb-radius-lg) !important;
+  background: #1d1d1f !important;
+  color: #f5f5f7 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  font-family: var(--lsb-font-mono) !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html.lsb-apple-enabled .post-content :not(pre) > code {
+  padding: 2px 6px !important;
+  border-radius: 6px !important;
+  background: var(--lsb-bg-tertiary) !important;
+  color: var(--lsb-accent) !important;
+  font-family: var(--lsb-font-mono) !important;
+  font-size: 0.88em !important;
+}
+
+html.lsb-apple-enabled .post-content img {
+  border-radius: var(--lsb-radius-md) !important;
+  box-shadow: var(--lsb-shadow-sm);
+}
+
+html.lsb-apple-enabled .markdown-table-wrap {
+  border-radius: var(--lsb-radius-md) !important;
+  border: 1px solid var(--lsb-border) !important;
+  overflow: hidden;
+}
+
+html.lsb-apple-enabled .replies-login-visible,
+html.lsb-apple-enabled .reply-login-box {
+  border-radius: var(--lsb-radius-lg) !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border) !important;
+  padding: 20px !important;
+}
+
+/* --------------------------------------------------------------------------
+   9. Right Sidebar — Apple Account Card, macOS Grouped Menu & Daily Hot Topics
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled aside.sidebar {
+  gap: 14px !important;
+}
+
+/* User Card: Apple Account Overview & macOS System Settings Grouped Menu */
+html.lsb-apple-enabled .user-card .user-wrap {
+  padding: 16px 14px 12px !important;
+}
+
+html.lsb-apple-enabled .user-follow-panel-info {
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: 12px !important;
+  padding: 11px 12px !important;
+  gap: 8px 10px !important;
+  margin: 12px 0 14px !important;
+}
+
+html.lsb-apple-enabled .user-follow-panel-info > a:hover {
+  color: var(--lsb-accent) !important;
+}
+
+/* macOS System Settings style grouped sections inside .user-links */
+html.lsb-apple-enabled .user-links.lsb-macos-grouped {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+html.lsb-apple-enabled .lsb-menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--lsb-text-tertiary);
+  padding: 0 6px;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-box {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  background: var(--lsb-bg-secondary);
+  border: 1px solid var(--lsb-border);
+  border-radius: 12px;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-box > a {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-height: 30px !important;
+  padding: 4px 5px !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--lsb-text-secondary) !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  transition: background-color 0.16s var(--lsb-ease), color 0.16s var(--lsb-ease),
+    box-shadow 0.16s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-box > a:has(.notify-badge) {
+  gap: 3px !important;
+  padding: 4px 4px !important;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-box > a:hover {
+  background: var(--lsb-bg-solid) !important;
+  color: var(--lsb-accent) !important;
+  box-shadow: var(--lsb-shadow-sm) !important;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-box > a svg.meta-icon {
+  flex-shrink: 0 !important;
+  width: 13px !important;
+  height: 13px !important;
+  opacity: 0.78;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-box > a:hover svg.meta-icon {
+  opacity: 1;
+}
+
+html.lsb-apple-enabled .lsb-menu-group-box > a .notify-badge {
+  margin-left: auto !important;
+  flex-shrink: 0 !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  padding: 0 4px !important;
+  font-size: 10px !important;
+  line-height: 16px !important;
+  box-shadow: 0 2px 6px rgba(255, 59, 48, 0.28) !important;
+}
+
+html.lsb-apple-enabled .card.sidebar-card {
+  border-radius: var(--lsb-radius-xl) !important;
+  overflow: hidden;
+}
+
+/* Daily Hot Topics: iOS 3-segment control for 24小时 / 36小时 / 一周 */
+html.lsb-apple-enabled .daily-hot-topics-card .quick-wrap {
+  padding: 14px !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 3px !important;
+  padding: 3px !important;
+  margin: 0 0 10px !important;
+  background: var(--lsb-bg-tertiary) !important;
+  border-radius: var(--lsb-radius-md) !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-tabs .tab {
+  margin-left: 0 !important;
+  padding: 4px 2px !important;
+  border: none !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: var(--lsb-text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  transition: all 0.18s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-tabs .tab:hover {
+  color: var(--lsb-text) !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-tabs .tab.active {
+  background: var(--lsb-bg-solid) !important;
+  color: var(--lsb-text) !important;
+  font-weight: 600 !important;
+  box-shadow: var(--lsb-shadow-segment) !important;
+}
+
+html.lsb-apple-enabled .card.sidebar-card.sidebar-promotions-card {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.lsb-apple-enabled .sidebar-promotions-card .sidebar-promotions-visibility-button {
+  width: 100% !important;
+  min-height: 32px !important;
+  margin-bottom: 8px !important;
+  padding: 6px 12px !important;
+  border-radius: var(--lsb-radius-md) !important;
+  background: var(--lsb-bg-solid) !important;
+  border: 1px solid var(--lsb-border) !important;
+  color: var(--lsb-text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: var(--lsb-shadow-sm) !important;
+  transition: background-color 0.16s var(--lsb-ease), border-color 0.16s var(--lsb-ease),
+    color 0.16s var(--lsb-ease), box-shadow 0.16s var(--lsb-ease), transform 0.14s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .sidebar-promotions-card .sidebar-promotions-visibility-button:hover {
+  background: var(--lsb-accent-soft) !important;
+  border-color: var(--lsb-accent) !important;
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .sidebar-promotions-card .sidebar-promotions-visibility-button:active {
+  transform: scale(0.98) !important;
+}
+
+html.lsb-apple-enabled .sidebar-promotions-card .sidebar-promotions-visibility-button:focus-visible {
+  outline: none !important;
+  border-color: var(--lsb-accent) !important;
+  box-shadow: 0 0 0 3px var(--lsb-accent-ring) !important;
+}
+
+html.lsb-apple-enabled .sidebar-promotions-card img,
+html.lsb-apple-enabled .sidebar-promotions-card a {
+  border-radius: var(--lsb-radius-md) !important;
+  overflow: hidden;
+}
+
+html.lsb-apple-enabled[data-lsb-hide-promo="on"] section.sidebar-promotions-card,
+html.lsb-apple-enabled[data-lsb-hide-promo="on"] .sidebar-promotions-card {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   10. Buttons, Inputs & Pagination — Apple Pill & Rounded Controls
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .btn,
+html.lsb-apple-enabled .btn-post,
+html.lsb-apple-enabled .topic-toolbar .tab-post,
+html.lsb-apple-enabled .side-auth a,
+html.lsb-apple-enabled .app-experience-reply-submit {
+  border-radius: var(--lsb-radius-pill) !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em;
+  transition: transform 0.14s var(--lsb-spring), background-color 0.18s var(--lsb-ease),
+    box-shadow 0.18s var(--lsb-ease), opacity 0.18s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled .btn:active,
+html.lsb-apple-enabled .btn-post:active,
+html.lsb-apple-enabled .side-auth a:active {
+  transform: scale(0.97) !important;
+}
+
+html.lsb-apple-enabled .btn:not(.alt):not(.danger),
+html.lsb-apple-enabled .btn-post,
+html.lsb-apple-enabled .topic-toolbar .tab-post,
+html.lsb-apple-enabled .side-auth a:first-child {
+  background: var(--lsb-accent) !important;
+  color: var(--lsb-accent-fg, #ffffff) !important;
+  border-color: transparent !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+}
+
+html.lsb-apple-enabled .btn:not(.alt):not(.danger):hover,
+html.lsb-apple-enabled .btn-post:hover,
+html.lsb-apple-enabled .topic-toolbar .tab-post:hover,
+html.lsb-apple-enabled .side-auth a:first-child:hover {
+  background: var(--lsb-accent-hover) !important;
+  box-shadow: 0 4px 12px var(--lsb-accent-ring) !important;
+}
+
+html.lsb-apple-enabled .btn.alt,
+html.lsb-apple-enabled .side-auth a:not(:first-child) {
+  background: var(--lsb-bg-tertiary) !important;
+  color: var(--lsb-text) !important;
+  border: 1px solid transparent !important;
+}
+
+html.lsb-apple-enabled .btn.alt:hover,
+html.lsb-apple-enabled .side-auth a:not(:first-child):hover {
+  background: var(--lsb-bg-hover) !important;
+}
+
+html.lsb-apple-enabled .btn.danger,
+html.lsb-apple-enabled button.danger {
+  background: var(--lsb-red) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+/* Inputs & Unified macOS-style Reply Editor (.nb-editor-field) */
+html.lsb-apple-enabled input[type="text"],
+html.lsb-apple-enabled input[type="password"],
+html.lsb-apple-enabled input[type="email"],
+html.lsb-apple-enabled textarea,
+html.lsb-apple-enabled select {
+  border-radius: var(--lsb-radius-md) !important;
+  border: 1px solid var(--lsb-border-strong) !important;
+  background: var(--lsb-bg-solid) !important;
+  color: var(--lsb-text) !important;
+  transition: border-color 0.18s var(--lsb-ease), box-shadow 0.18s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled input[type="text"]:focus,
+html.lsb-apple-enabled input[type="password"]:focus,
+html.lsb-apple-enabled input[type="email"]:focus,
+html.lsb-apple-enabled textarea:focus,
+html.lsb-apple-enabled select:focus {
+  border-color: var(--lsb-accent) !important;
+  box-shadow: 0 0 0 3.5px var(--lsb-accent-ring) !important;
+  outline: none !important;
+}
+
+/* Seamless two-part NB Editor (top toolbar + bottom textarea without double borders or seam gap) */
+html.lsb-apple-enabled .nb-editor {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html.lsb-apple-enabled .nb-editor-bar {
+  padding: 6px 8px !important;
+  gap: 3px !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border-strong) !important;
+  border-bottom: 1px solid var(--lsb-separator) !important;
+  border-radius: var(--lsb-radius-md) var(--lsb-radius-md) 0 0 !important;
+}
+
+html.lsb-apple-enabled .nb-editor .nb-editor-btn {
+  border-radius: 7px !important;
+  color: var(--lsb-text-secondary) !important;
+  transition: background-color 0.15s var(--lsb-ease), color 0.15s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled .nb-editor .nb-editor-btn:hover,
+html.lsb-apple-enabled .nb-editor .nb-editor-btn.nb-editor-btn-active {
+  background: var(--lsb-bg-solid) !important;
+  border-color: var(--lsb-border) !important;
+  color: var(--lsb-accent) !important;
+  box-shadow: var(--lsb-shadow-sm);
+}
+
+html.lsb-apple-enabled .nb-editor-field textarea[name="body"] {
+  border-top: none !important;
+  border-radius: 0 0 var(--lsb-radius-md) var(--lsb-radius-md) !important;
+  padding: 12px 14px !important;
+  min-height: 124px !important;
+  background: var(--lsb-bg-solid) !important;
+  line-height: 1.72 !important;
+  font-size: 14.5px !important;
+}
+
+html.lsb-apple-enabled .nb-editor-field textarea[name="body"]:focus {
+  border-color: var(--lsb-border-strong) !important;
+  box-shadow: inset 0 0 0 1.5px var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .nb-editor-preview {
+  border: 1px solid var(--lsb-border-strong) !important;
+  border-top: none !important;
+  border-radius: 0 0 var(--lsb-radius-md) var(--lsb-radius-md) !important;
+  background: var(--lsb-bg-solid) !important;
+}
+
+html.lsb-apple-enabled .nb-editor-panel {
+  border-radius: var(--lsb-radius-lg) !important;
+  border: 1px solid var(--lsb-border) !important;
+  background: var(--lsb-glass-nav) !important;
+  box-shadow: var(--lsb-shadow-float) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+html.lsb-apple-enabled .attachment-drop-float {
+  border-radius: var(--lsb-radius-sm) !important;
+  border: 1px solid var(--lsb-border) !important;
+  background: var(--lsb-bg-secondary) !important;
+  color: var(--lsb-text-secondary) !important;
+  box-shadow: var(--lsb-shadow-sm);
+  transition: background-color 0.16s var(--lsb-ease), color 0.16s var(--lsb-ease),
+    border-color 0.16s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled .attachment-drop-float:hover {
+  background: var(--lsb-accent-soft) !important;
+  border-color: var(--lsb-accent) !important;
+  color: var(--lsb-accent) !important;
+}
+
+/* Reply panel header, @mention link & primary submit button */
+html.lsb-apple-enabled .reply-panel-head {
+  border-bottom: 1px solid var(--lsb-separator) !important;
+  margin-bottom: 12px !important;
+  padding-bottom: 10px !important;
+}
+
+html.lsb-apple-enabled .reply-panel-head h3 {
+  font-family: var(--lsb-font-display) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+html.lsb-apple-enabled .reply-panel-head .reply-status {
+  padding: 2px 10px !important;
+  font-size: 12px !important;
+  background: var(--lsb-bg-tertiary) !important;
+  color: var(--lsb-text-secondary) !important;
+}
+
+html.lsb-apple-enabled .quick-reply-actions {
+  margin-top: 4px;
+}
+
+html.lsb-apple-enabled .quick-reply-mention {
+  padding: 5px 12px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-bg-tertiary) !important;
+  color: var(--lsb-text-secondary) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+}
+
+html.lsb-apple-enabled .quick-reply-mention:hover {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .reply-panel button[type="submit"],
+html.lsb-apple-enabled .quick-reply-actions button[type="submit"],
+html.lsb-apple-enabled .quick-reply-main-action button {
+  min-width: 88px !important;
+  height: 34px !important;
+  padding: 0 18px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  border: none !important;
+  background: var(--lsb-accent) !important;
+  color: var(--lsb-accent-fg, #ffffff) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+  transition: background-color 0.16s var(--lsb-ease), box-shadow 0.16s var(--lsb-ease),
+    transform 0.14s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .reply-panel button[type="submit"]:hover,
+html.lsb-apple-enabled .quick-reply-actions button[type="submit"]:hover,
+html.lsb-apple-enabled .quick-reply-main-action button:hover {
+  background: var(--lsb-accent-hover) !important;
+  box-shadow: 0 4px 12px var(--lsb-accent-ring) !important;
+}
+
+html.lsb-apple-enabled .reply-panel button[type="submit"]:active,
+html.lsb-apple-enabled .quick-reply-actions button[type="submit"]:active,
+html.lsb-apple-enabled .quick-reply-main-action button:active {
+  transform: scale(0.96) !important;
+}
+
+html.lsb-apple-enabled .quick-reply-main-action input[type="text"] {
+  flex: 1 1 auto !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border) !important;
+  font-size: 13px !important;
+}
+
+/* Pagination — macOS Floating Pill Bar */
+html.lsb-apple-enabled .pagination-bar {
+  padding: 18px 0 6px !important;
+}
+
+html.lsb-apple-enabled .pagination ul {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 4px !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+}
+
+html.lsb-apple-enabled .pagination li,
+html.lsb-apple-enabled .pagination li.active {
+  background: transparent !important;
+  border: none !important;
+}
+
+html.lsb-apple-enabled .pagination li > a,
+html.lsb-apple-enabled .search-page-pagination button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  padding: 0 11px !important;
+  border: none !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: transparent !important;
+  color: var(--lsb-text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none !important;
+  transition: background-color 0.16s var(--lsb-ease), color 0.16s var(--lsb-ease),
+    box-shadow 0.16s var(--lsb-ease), transform 0.14s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .pagination li:not(.active) > a:hover,
+html.lsb-apple-enabled .search-page-pagination button:hover {
+  background: var(--lsb-bg-solid) !important;
+  color: var(--lsb-text) !important;
+  box-shadow: var(--lsb-shadow-sm) !important;
+}
+
+html.lsb-apple-enabled .pagination li > a:active,
+html.lsb-apple-enabled .search-page-pagination button:active {
+  transform: scale(0.95) !important;
+}
+
+html.lsb-apple-enabled .pagination li.active > a,
+html.lsb-apple-enabled .search-page-pagination li.active > span {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 30px !important;
+  height: 30px !important;
+  padding: 0 11px !important;
+  border: none !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-accent) !important;
+  color: var(--lsb-accent-fg, #ffffff) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px var(--lsb-accent-ring) !important;
+}
+
+html.lsb-apple-enabled .pagination .ellipsis {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 24px !important;
+  height: 30px !important;
+  padding: 0 4px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--lsb-text-tertiary) !important;
+  pointer-events: none;
+}
+
+/* Compact pagination when placed inside top .tab-bar */
+html.lsb-apple-enabled .tab-bar > .pagination ul {
+  padding: 3px !important;
+  gap: 2px !important;
+}
+
+html.lsb-apple-enabled .tab-bar > .pagination li > a,
+html.lsb-apple-enabled .tab-bar > .pagination .ellipsis {
+  min-width: 24px !important;
+  height: 24px !important;
+  padding: 0 8px !important;
+  font-size: 12px !important;
+}
+
+/* Meilisearch Results Pagination (/search) */
+html.lsb-apple-enabled .meilisearch-search-pagination {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  margin: 12px auto 0 !important;
+  padding: 4px 6px !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-pill) !important;
+}
+
+html.lsb-apple-enabled .meilisearch-search-pagination > span {
+  padding: 4px 12px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: var(--lsb-text-secondary) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+html.lsb-apple-enabled .meilisearch-search-pagination > a {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 30px !important;
+  padding: 0 14px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-bg-solid) !important;
+  color: var(--lsb-accent) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  box-shadow: var(--lsb-shadow-sm) !important;
+  transition: background-color 0.16s var(--lsb-ease), color 0.16s var(--lsb-ease),
+    transform 0.14s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .meilisearch-search-pagination > a:hover {
+  background: var(--lsb-accent) !important;
+  color: var(--lsb-accent-fg, #ffffff) !important;
+  text-decoration: none !important;
+}
+
+html.lsb-apple-enabled .meilisearch-search-pagination > a:active {
+  transform: scale(0.96) !important;
+}
+
+/* --------------------------------------------------------------------------
+   11. Back-to-Top & macOS Scrollbar
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .back-to-top-button {
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-glass-nav) !important;
+  border: 1px solid var(--lsb-border) !important;
+  box-shadow: var(--lsb-shadow-float) !important;
+  color: var(--lsb-text) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  backdrop-filter: saturate(180%) blur(16px);
+}
+
+html.lsb-apple-enabled ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html.lsb-apple-enabled ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html.lsb-apple-enabled ::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 134, 0.32);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+html.lsb-apple-enabled ::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 134, 0.55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* --------------------------------------------------------------------------
+   12. Apple Polish & Micro-Details
+   -------------------------------------------------------------------------- */
+
+/* Subtle macOS Dark Mode top rim highlight on elevated surfaces */
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .home-shell,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .card,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .sidebar-card,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .forum-enhancements-left-navigation,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .home-shell,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .card,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .sidebar-card,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .forum-enhancements-left-navigation {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--lsb-shadow-card) !important;
+}
+
+/* Daily Hot Topics & Left Announcements list hover polish */
+html.lsb-apple-enabled .daily-hot-topics-list li {
+  border-bottom-color: var(--lsb-separator) !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-list li a {
+  border-radius: var(--lsb-radius-sm) !important;
+  padding: 7px 6px !important;
+  margin: 0 -6px !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-list li a:hover {
+  background: var(--lsb-bg-hover) !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-list li a:hover .daily-hot-topics-title {
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .daily-hot-topics-list li a:hover::before {
+  background: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-left-announcements a {
+  border-radius: var(--lsb-radius-sm) !important;
+  padding: 4px 6px !important;
+  margin: 0 -6px !important;
+}
+
+html.lsb-apple-enabled .forum-enhancements-left-announcements a:hover {
+  background: var(--lsb-bg-hover) !important;
+  color: var(--lsb-accent) !important;
+}
+
+/* Post action / reaction micro-buttons */
+html.lsb-apple-enabled .post-ops button,
+html.lsb-apple-enabled .post-action-form button,
+html.lsb-apple-enabled .donate-topic-reaction-action {
+  border-radius: var(--lsb-radius-pill) !important;
+  padding: 3px 10px !important;
+  transition: background-color 0.16s var(--lsb-ease), color 0.16s var(--lsb-ease),
+    transform 0.14s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .post-ops button:hover,
+html.lsb-apple-enabled .post-action-form button:hover,
+html.lsb-apple-enabled .donate-topic-reaction-action:hover {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .post-ops button:active,
+html.lsb-apple-enabled .donate-topic-reaction-action:active {
+  transform: scale(0.95) !important;
+}
+
+/* Markdown Tables & Post Signatures */
+html.lsb-apple-enabled .markdown-table-wrap table {
+  border-collapse: collapse !important;
+  width: 100%;
+  font-size: 13.5px;
+}
+
+html.lsb-apple-enabled .markdown-table-wrap th {
+  background: var(--lsb-bg-secondary) !important;
+  color: var(--lsb-text) !important;
+  font-weight: 600 !important;
+  padding: 10px 14px !important;
+  border-bottom: 1px solid var(--lsb-border-strong) !important;
+}
+
+html.lsb-apple-enabled .markdown-table-wrap td {
+  padding: 9px 14px !important;
+  border-bottom: 1px solid var(--lsb-separator) !important;
+}
+
+html.lsb-apple-enabled .markdown-table-wrap tr:last-child td {
+  border-bottom: none !important;
+}
+
+html.lsb-apple-enabled .post-signature-content {
+  border-top: 1px solid var(--lsb-separator) !important;
+  color: var(--lsb-text-tertiary) !important;
+  font-size: 12.5px !important;
+}
+
+/* Floating Search / Dropdown menus */
+html.lsb-apple-enabled .meilisearch-search-dropdown,
+html.lsb-apple-enabled .dropdown-menu {
+  background: var(--lsb-glass-nav) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-lg) !important;
+  box-shadow: var(--lsb-shadow-float) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Search Results Page (/search) — Apple Spotlight Results Style */
+html.lsb-apple-enabled .meilisearch-search-head h2 {
+  font-family: var(--lsb-font-display) !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+
+html.lsb-apple-enabled label.meilisearch-search-input {
+  height: 46px !important;
+  padding: 4px 4px 4px 16px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border-strong) !important;
+  transition: background-color 0.2s var(--lsb-ease), border-color 0.2s var(--lsb-ease),
+    box-shadow 0.2s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled label.meilisearch-search-input:focus-within {
+  background: var(--lsb-bg-solid) !important;
+  border-color: var(--lsb-accent) !important;
+  box-shadow: 0 0 0 3.5px var(--lsb-accent-ring) !important;
+}
+
+html.lsb-apple-enabled label.meilisearch-search-input input[type="search"] {
+  background: transparent !important;
+  color: var(--lsb-text) !important;
+  font-size: 14.5px !important;
+}
+
+html.lsb-apple-enabled label.meilisearch-search-input button[type="submit"] {
+  height: 36px !important;
+  padding: 0 20px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  background: var(--lsb-accent) !important;
+  color: var(--lsb-accent-fg, #ffffff) !important;
+  font-weight: 500 !important;
+}
+
+html.lsb-apple-enabled label.meilisearch-search-input button[type="submit"]:hover {
+  background: var(--lsb-accent-hover) !important;
+}
+
+html.lsb-apple-enabled nav.meilisearch-search-scopes {
+  border-bottom: 1px solid var(--lsb-separator) !important;
+  padding-bottom: 10px !important;
+  gap: 6px !important;
+}
+
+html.lsb-apple-enabled a.meilisearch-search-scope {
+  border-bottom: none !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  padding: 6px 14px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--lsb-text-secondary) !important;
+}
+
+html.lsb-apple-enabled a.meilisearch-search-scope:hover {
+  background: var(--lsb-bg-hover) !important;
+  color: var(--lsb-text) !important;
+}
+
+html.lsb-apple-enabled a.meilisearch-search-scope.is-active {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+  font-weight: 600 !important;
+}
+
+html.lsb-apple-enabled li.meilisearch-search-result,
+html.lsb-apple-enabled .meilisearch-search-user-result {
+  padding: 18px 20px !important;
+  border-radius: var(--lsb-radius-lg) !important;
+  border: 1px solid var(--lsb-border) !important;
+  background: var(--lsb-bg-solid) !important;
+  transition: border-color 0.18s var(--lsb-ease), box-shadow 0.18s var(--lsb-ease),
+    transform 0.18s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled li.meilisearch-search-result:hover,
+html.lsb-apple-enabled .meilisearch-search-user-result:hover {
+  border-color: var(--lsb-accent-ring) !important;
+  box-shadow: var(--lsb-shadow-card) !important;
+  transform: translateY(-1px);
+}
+
+html.lsb-apple-enabled a.meilisearch-search-result-title {
+  font-family: var(--lsb-font-display) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: var(--lsb-text) !important;
+}
+
+html.lsb-apple-enabled a.meilisearch-search-result-title:hover {
+  color: var(--lsb-accent) !important;
+}
+
+html.lsb-apple-enabled .meilisearch-search-highlight {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+  padding: 0 4px !important;
+  border-radius: 4px !important;
+  font-weight: 600 !important;
+}
+
+/* --------------------------------------------------------------------------
+   13. User Tags & Notes (饼友备注标签)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .lsb-user-tag-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  vertical-align: middle !important;
+  margin-left: 4px !important;
+  line-height: 1 !important;
+}
+
+html.lsb-apple-enabled .lsb-user-tag-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  height: 19px !important;
+  padding: 0 7px !important;
+  border: none !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  font-family: var(--lsb-font-sans) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: filter 0.15s var(--lsb-ease), transform 0.14s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .lsb-user-tag-pill:hover {
+  filter: brightness(0.95);
+  transform: translateY(-0.5px);
+}
+
+html.lsb-apple-enabled .lsb-user-tag-pill:active {
+  transform: scale(0.95);
+}
+
+/* 6 Apple System Tag Colors (Light Mode) */
+html.lsb-apple-enabled .lsb-tag-blue   { background: rgba(0, 122, 255, 0.13) !important; color: #0066d6 !important; }
+html.lsb-apple-enabled .lsb-tag-green  { background: rgba(52, 199, 89, 0.15) !important; color: #1e7e34 !important; }
+html.lsb-apple-enabled .lsb-tag-purple { background: rgba(175, 82, 222, 0.14) !important; color: #8944ab !important; }
+html.lsb-apple-enabled .lsb-tag-orange { background: rgba(255, 149, 0, 0.16) !important; color: #c45d00 !important; }
+html.lsb-apple-enabled .lsb-tag-red    { background: rgba(255, 59, 48, 0.14) !important; color: #d70015 !important; }
+html.lsb-apple-enabled .lsb-tag-gray   { background: rgba(142, 142, 147, 0.16) !important; color: #5c5c60 !important; }
+
+/* Dark Mode Tag Colors (also applies to inherently dark themes: linear & vscode) */
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-tag-blue,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-tag-blue,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-tag-blue,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-tag-blue   { background: rgba(10, 132, 255, 0.22) !important; color: #64b5ff !important; }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-tag-green,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-tag-green,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-tag-green,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-tag-green  { background: rgba(48, 209, 88, 0.22) !important; color: #5ce17e !important; }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-tag-purple,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-tag-purple,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-tag-purple,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-tag-purple { background: rgba(191, 90, 242, 0.24) !important; color: #da8fff !important; }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-tag-orange,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-tag-orange,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-tag-orange,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-tag-orange { background: rgba(255, 159, 10, 0.24) !important; color: #ffb340 !important; }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-tag-red,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-tag-red,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-tag-red,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-tag-red    { background: rgba(255, 69, 58, 0.24) !important; color: #ff6961 !important; }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-tag-gray,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-tag-gray,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-tag-gray,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-tag-gray   { background: rgba(142, 142, 147, 0.28) !important; color: #c7c7cc !important; }
+
+html.lsb-apple-enabled .lsb-user-tag-wrap:empty {
+  display: none !important;
+}
+
+/* Subtle edit trigger: completely hidden until hovering post header (zero clutter) */
+html.lsb-apple-enabled .lsb-user-tag-add {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 18px !important;
+  height: 18px !important;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: var(--lsb-text-tertiary) !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s var(--lsb-ease), background-color 0.16s var(--lsb-ease),
+    color 0.16s var(--lsb-ease), transform 0.14s var(--lsb-spring) !important;
+}
+
+html.lsb-apple-enabled .post-head:hover .lsb-user-tag-add,
+html.lsb-apple-enabled .post-entry:hover .post-head .lsb-user-tag-add,
+html.lsb-apple-enabled .lsb-user-tag-add:focus-visible {
+  opacity: 0.85;
+  pointer-events: auto;
+}
+
+html.lsb-apple-enabled .lsb-user-tag-add:hover {
+  opacity: 1;
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+  transform: scale(1.08);
+}
+
+/* Profile page dedicated tag button inside sidebar .user-header-info */
+html.lsb-apple-enabled .lsb-profile-tag-row {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+}
+
+html.lsb-apple-enabled .lsb-profile-tag-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  height: 22px !important;
+  padding: 0 9px !important;
+  border-radius: var(--lsb-radius-pill) !important;
+  border: 1px solid var(--lsb-border) !important;
+  background: var(--lsb-bg-secondary) !important;
+  color: var(--lsb-text-secondary) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background-color 0.15s var(--lsb-ease), color 0.15s var(--lsb-ease),
+    border-color 0.15s var(--lsb-ease) !important;
+}
+
+html.lsb-apple-enabled .lsb-profile-tag-btn:hover {
+  background: var(--lsb-accent-soft) !important;
+  border-color: var(--lsb-accent) !important;
+  color: var(--lsb-accent) !important;
+}
+
+/* macOS Frosted Glass Modal for Editing User Tags */
+.lsb-tag-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.lsb-tag-modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.lsb-tag-modal {
+  width: 100%;
+  max-width: 360px;
+  background: var(--lsb-glass-nav, rgba(255, 255, 255, 0.92));
+  color: var(--lsb-text, #1d1d1f);
+  border: 1px solid var(--lsb-border, rgba(0, 0, 0, 0.08));
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.08);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  overflow: hidden;
+  font-family: var(--lsb-font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+  transform: scale(0.95) translateY(6px);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lsb-tag-modal-backdrop.open .lsb-tag-modal {
+  transform: scale(1) translateY(0);
+}
+
+.lsb-tag-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--lsb-separator, rgba(60, 60, 67, 0.10));
+}
+
+.lsb-tag-modal-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lsb-tm-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--lsb-text, #1d1d1f);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lsb-tm-uid {
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: var(--lsb-bg-tertiary, rgba(118, 118, 128, 0.12));
+  color: var(--lsb-text-secondary, #6e6e73);
+  font-size: 11px;
+  font-family: var(--lsb-font-mono, monospace);
+  flex-shrink: 0;
+}
+
+.lsb-tm-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: var(--lsb-bg-tertiary, rgba(118, 118, 128, 0.12));
+  color: var(--lsb-text-secondary, #6e6e73);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lsb-tm-close:hover {
+  background: var(--lsb-bg-hover, rgba(118, 118, 128, 0.20));
+  color: var(--lsb-text, #1d1d1f);
+}
+
+.lsb-tag-modal-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lsb-tm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lsb-tm-field label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--lsb-text-secondary, #6e6e73);
+}
+
+.lsb-tm-field input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px !important;
+  border: 1px solid var(--lsb-border-strong, rgba(0, 0, 0, 0.12)) !important;
+  background: var(--lsb-bg-solid, #ffffff) !important;
+  color: var(--lsb-text, #1d1d1f) !important;
+  font-size: 13px !important;
+  box-sizing: border-box;
+}
+
+.lsb-tm-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+.lsb-tm-preset {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--lsb-border, rgba(0, 0, 0, 0.08));
+  background: var(--lsb-bg-secondary, #f2f2f7);
+  color: var(--lsb-text-secondary, #6e6e73);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.lsb-tm-preset:hover {
+  background: var(--lsb-accent-soft, rgba(0, 113, 227, 0.10));
+  border-color: var(--lsb-accent, #0071e3);
+  color: var(--lsb-accent, #0071e3);
+}
+
+.lsb-tm-colors {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.lsb-tm-color {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--lsb-dot);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lsb-tm-color:hover {
+  transform: scale(1.12);
+}
+
+.lsb-tm-color.active {
+  box-shadow: 0 0 0 2px var(--lsb-bg-solid, #ffffff), 0 0 0 4px var(--lsb-dot);
+  transform: scale(1.06);
+}
+
+.lsb-tag-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--lsb-separator, rgba(60, 60, 67, 0.10));
+}
+
+.lsb-tm-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lsb-tm-delete {
+  border: none;
+  background: transparent;
+  color: var(--lsb-red, #ff3b30);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.lsb-tm-delete:hover {
+  background: var(--lsb-red-soft, rgba(255, 59, 48, 0.12));
+}
+
+.lsb-tm-cancel {
+  border: none;
+  background: var(--lsb-bg-tertiary, rgba(118, 118, 128, 0.12));
+  color: var(--lsb-text, #1d1d1f);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.lsb-tm-cancel:hover {
+  background: var(--lsb-bg-hover, rgba(118, 118, 128, 0.20));
+}
+
+.lsb-tm-save {
+  border: none;
+  background: var(--lsb-accent, #0071e3);
+  color: var(--lsb-accent-fg, #ffffff);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.lsb-tm-save:hover {
+  background: var(--lsb-accent-hover, #0077ed);
+}
+
+/* --------------------------------------------------------------------------
+   14. Personal Activity Heatmap (个人活跃热力图 — /user/<UID>)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled .lsb-heatmap-card {
+  margin: 0 0 16px !important;
+  padding: 15px 18px 13px !important;
+  background: var(--lsb-bg-secondary) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: var(--lsb-radius-lg) !important;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+html.lsb-apple-enabled .lsb-hm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+html.lsb-apple-enabled .lsb-hm-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+html.lsb-apple-enabled .lsb-hm-title {
+  font-family: var(--lsb-font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--lsb-text);
+  letter-spacing: -0.01em;
+}
+
+html.lsb-apple-enabled .lsb-hm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: var(--lsb-radius-pill);
+  background: var(--lsb-bg-solid);
+  border: 1px solid var(--lsb-border);
+  font-size: 11.5px;
+  color: var(--lsb-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+html.lsb-apple-enabled .lsb-hm-pill b {
+  color: var(--lsb-text);
+  font-weight: 600;
+}
+
+html.lsb-apple-enabled .lsb-hm-pill-streak {
+  background: var(--lsb-green-soft);
+  border-color: transparent;
+  color: var(--lsb-green);
+}
+
+html.lsb-apple-enabled .lsb-hm-pill-streak b {
+  color: var(--lsb-green);
+}
+
+html.lsb-apple-enabled .lsb-hm-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+html.lsb-apple-enabled .lsb-hm-readout {
+  font-size: 12px;
+  color: var(--lsb-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+html.lsb-apple-enabled .lsb-hm-sync {
+  padding: 4px 11px;
+  border-radius: var(--lsb-radius-pill);
+  border: 1px solid var(--lsb-border);
+  background: var(--lsb-bg-solid);
+  color: var(--lsb-text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.16s var(--lsb-ease), color 0.16s var(--lsb-ease),
+    border-color 0.16s var(--lsb-ease), transform 0.14s var(--lsb-spring);
+}
+
+html.lsb-apple-enabled .lsb-hm-sync:hover:not(:disabled) {
+  border-color: var(--lsb-accent);
+  color: var(--lsb-accent);
+  background: var(--lsb-accent-soft);
+}
+
+html.lsb-apple-enabled .lsb-hm-sync:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+html.lsb-apple-enabled .lsb-hm-sync:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+html.lsb-apple-enabled .lsb-hm-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+html.lsb-apple-enabled .lsb-hm-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 12px);
+  grid-auto-columns: 12px;
+  gap: 3.5px;
+  width: max-content;
+}
+
+html.lsb-apple-enabled .lsb-hm-cell {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  transition: transform 0.12s var(--lsb-spring);
+}
+
+html.lsb-apple-enabled .lsb-hm-grid .lsb-hm-cell:not(.lsb-hm-future):hover {
+  transform: scale(1.28);
+  outline: 1.5px solid var(--lsb-text-tertiary);
+  outline-offset: 1px;
+}
+
+html.lsb-apple-enabled .lsb-hm-future {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+/* Light Mode Apple Green Ramp */
+html.lsb-apple-enabled .lsb-hm-0 { background: rgba(142, 142, 147, 0.16); }
+html.lsb-apple-enabled .lsb-hm-1 { background: rgba(52, 199, 89, 0.30); }
+html.lsb-apple-enabled .lsb-hm-2 { background: rgba(52, 199, 89, 0.56); }
+html.lsb-apple-enabled .lsb-hm-3 { background: rgba(40, 167, 69, 0.80); }
+html.lsb-apple-enabled .lsb-hm-4 { background: #248a3d; }
+
+/* Dark Mode Apple Green Ramp (also applies to inherently dark themes: linear & vscode) */
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-hm-0,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-hm-0,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-hm-0,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-hm-0 { background: rgba(255, 255, 255, 0.08); }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-hm-1,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-hm-1,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-hm-1,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-hm-1 { background: rgba(48, 209, 88, 0.26); }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-hm-2,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-hm-2,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-hm-2,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-hm-2 { background: rgba(48, 209, 88, 0.50); }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-hm-3,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-hm-3,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-hm-3,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-hm-3 { background: rgba(48, 209, 88, 0.78); }
+html.lsb-apple-enabled[data-lsb-theme="linear"] .lsb-hm-4,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .lsb-hm-4,
+html.lsb-apple-enabled[data-lsb-appearance="dark"] .lsb-hm-4,
+html.lsb-apple-enabled:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .lsb-hm-4 { background: #30d158; }
+
+html.lsb-apple-enabled .lsb-hm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--lsb-text-tertiary);
+}
+
+html.lsb-apple-enabled .lsb-hm-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+html.lsb-apple-enabled .lsb-hm-legend .lsb-hm-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2.5px;
+}
+
+/* ==========================================================================
+   15. Multi-Theme Skins: Paper & Ink / Neo-Brutalism / Material You Morandi
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   15A. 纸墨护眼风 (Warm Paper & Ink — Notion / Kindle Inspired)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled[data-lsb-theme="paper"] {
+  --lsb-font-display: "Songti SC", "Noto Serif SC", "STSong", Georgia, "Times New Roman", serif;
+
+  --lsb-bg: #f5f2eb;
+  --lsb-bg-elevated: rgba(252, 251, 248, 0.94);
+  --lsb-bg-solid: #fcfbf8;
+  --lsb-bg-secondary: #efeae0;
+  --lsb-bg-tertiary: rgba(66, 58, 45, 0.08);
+  --lsb-bg-hover: rgba(66, 58, 45, 0.05);
+  --lsb-glass-nav: rgba(252, 251, 248, 0.88);
+  --lsb-glass-card: rgba(252, 251, 248, 0.92);
+
+  --lsb-text: #2f2d29;
+  --lsb-text-secondary: #68635a;
+  --lsb-text-tertiary: #8f897d;
+  --lsb-text-quaternary: #b5afa3;
+
+  --lsb-border: rgba(47, 45, 41, 0.10);
+  --lsb-border-strong: rgba(47, 45, 41, 0.16);
+  --lsb-separator: rgba(47, 45, 41, 0.08);
+
+  --lsb-shadow-sm: 0 1px 2px rgba(47, 45, 41, 0.03);
+  --lsb-shadow-card: 0 1px 3px rgba(47, 45, 41, 0.04), 0 6px 20px rgba(47, 45, 41, 0.03);
+
+  --lsb-accent: #c4552d;
+  --lsb-accent-hover: #a94420;
+  --lsb-accent-fg: #fcfbf8;
+  --lsb-accent-soft: rgba(196, 85, 45, 0.11);
+  --lsb-accent-ring: rgba(196, 85, 45, 0.26);
+
+  --lsb-radius-xl: 14px;
+  --lsb-radius-lg: 11px;
+  --lsb-radius-md: 8px;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="paper"][data-lsb-appearance="dark"],
+html.lsb-apple-enabled[data-lsb-theme="paper"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"],
+html.lsb-apple-enabled[data-lsb-theme="paper"]:not([data-lsb-appearance="light"])[data-dark-mode-theme="dark"],
+html.lsb-apple-enabled[data-lsb-theme="paper"]:not([data-lsb-appearance="light"])[data-themes-color-mode="dark"] {
+  --lsb-bg: #181614;
+  --lsb-bg-elevated: rgba(35, 32, 29, 0.94);
+  --lsb-bg-solid: #23201d;
+  --lsb-bg-secondary: #2d2925;
+  --lsb-bg-tertiary: rgba(234, 227, 214, 0.10);
+  --lsb-bg-hover: rgba(234, 227, 214, 0.06);
+  --lsb-glass-nav: rgba(35, 32, 29, 0.88);
+  --lsb-glass-card: rgba(35, 32, 29, 0.92);
+
+  --lsb-text: #eae3d6;
+  --lsb-text-secondary: #a89f91;
+  --lsb-text-tertiary: #7c7468;
+  --lsb-text-quaternary: #585249;
+
+  --lsb-border: rgba(234, 227, 214, 0.10);
+  --lsb-border-strong: rgba(234, 227, 214, 0.18);
+  --lsb-separator: rgba(234, 227, 214, 0.08);
+
+  --lsb-accent: #e08b55;
+  --lsb-accent-hover: #ee9e6b;
+  --lsb-accent-fg: #181614;
+  --lsb-accent-soft: rgba(224, 139, 85, 0.18);
+  --lsb-accent-ring: rgba(224, 139, 85, 0.34);
+}
+
+html.lsb-apple-enabled[data-lsb-theme="paper"] .post-content {
+  line-height: 1.88 !important;
+  font-size: 15.5px !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="paper"] .post-title-row a.post-title,
+html.lsb-apple-enabled[data-lsb-theme="paper"] h1.post-content-title,
+html.lsb-apple-enabled[data-lsb-theme="paper"] .top .brand {
+  font-family: var(--lsb-font-display) !important;
+  letter-spacing: 0.01em !important;
+}
+
+/* --------------------------------------------------------------------------
+   15B. Neo-Brutalism 新粗野潮玩风 (Bold Borders, Pop Colors, Hard Shadows)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled[data-lsb-theme="brutal"] {
+  --lsb-bg: #fffdf0;
+  --lsb-bg-elevated: #ffffff;
+  --lsb-bg-solid: #ffffff;
+  --lsb-bg-secondary: #fff7cc;
+  --lsb-bg-tertiary: #f3f0e0;
+  --lsb-bg-hover: #fff2a6;
+  --lsb-glass-nav: #ffd60a;
+  --lsb-glass-card: #ffffff;
+
+  --lsb-text: #111111;
+  --lsb-text-secondary: #333333;
+  --lsb-text-tertiary: #555555;
+  --lsb-text-quaternary: #777777;
+
+  --lsb-border: #111111;
+  --lsb-border-strong: #111111;
+  --lsb-separator: rgba(17, 17, 17, 0.22);
+
+  --lsb-shadow-sm: 2px 2px 0 #111111;
+  --lsb-shadow-card: 4px 4px 0 #111111;
+  --lsb-shadow-float: 5px 5px 0 #111111;
+  --lsb-shadow-segment: 2px 2px 0 #111111;
+
+  --lsb-accent: #111111;
+  --lsb-accent-hover: #2c2c2e;
+  --lsb-accent-fg: #ffffff;
+  --lsb-accent-soft: #fff2a6;
+  --lsb-accent-ring: rgba(17, 17, 17, 0.28);
+
+  --lsb-radius-xl: 10px;
+  --lsb-radius-lg: 8px;
+  --lsb-radius-md: 6px;
+  --lsb-radius-sm: 5px;
+  --lsb-radius-pill: 6px;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .top {
+  background: #ffd60a !important;
+  border-bottom: 2.5px solid #111111 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .top .brand,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .forum-enhancements-top-menu a.forum-link {
+  color: #111111 !important;
+  font-weight: 700 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] form.meilisearch-search-top-form {
+  background: #ffffff !important;
+  border: 2px solid #111111 !important;
+  box-shadow: 2px 2px 0 #111111 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .home-shell,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .card:not(.sidebar-promotions-card),
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .sidebar-card:not(.sidebar-promotions-card),
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .forum-enhancements-left-navigation,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .reply-panel,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .node-popular {
+  border: 2px solid #111111 !important;
+  box-shadow: 4px 4px 0 #111111 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] nav.forum-enhancements-left-navigation li a.active,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] nav.forum-enhancements-left-navigation li.active > a {
+  background: #ff6b6b !important;
+  color: #111111 !important;
+  border: 2px solid #111111 !important;
+  box-shadow: 2px 2px 0 #111111 !important;
+  font-weight: 800 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .btn:not(.alt):not(.danger),
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .btn-post,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .topic-toolbar .tab-post,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .reply-panel button[type="submit"],
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .quick-reply-actions button[type="submit"] {
+  background: #5ce1e6 !important;
+  color: #111111 !important;
+  border: 2px solid #111111 !important;
+  box-shadow: 3px 3px 0 #111111 !important;
+  font-weight: 800 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .btn:active,
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .btn-post:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 #111111 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] .post-list-stats strong {
+  background: #e8ff6b !important;
+  color: #111111 !important;
+  border: 1.5px solid #111111 !important;
+  font-weight: 800 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"] span.topic-badge.pinned {
+  background: #ffd60a !important;
+  color: #111111 !important;
+  border: 1.5px solid #111111 !important;
+  font-weight: 800 !important;
+}
+
+/* Neo-Brutalism Dark Mode */
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"],
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"],
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-dark-mode-theme="dark"],
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-themes-color-mode="dark"] {
+  --lsb-bg: #111113;
+  --lsb-bg-elevated: #1c1c20;
+  --lsb-bg-solid: #1c1c20;
+  --lsb-bg-secondary: #26262c;
+  --lsb-bg-tertiary: #2e2e36;
+  --lsb-bg-hover: rgba(255, 214, 10, 0.14);
+  --lsb-glass-nav: #1c1c20;
+  --lsb-glass-card: #1c1c20;
+
+  --lsb-text: #f5f5f7;
+  --lsb-text-secondary: #c7c7cc;
+  --lsb-text-tertiary: #8e8e93;
+  --lsb-border: #ffd60a;
+  --lsb-border-strong: #ffd60a;
+  --lsb-separator: rgba(255, 214, 10, 0.20);
+
+  --lsb-accent: #ffd60a;
+  --lsb-accent-hover: #ffe03d;
+  --lsb-accent-fg: #111111;
+  --lsb-accent-soft: rgba(255, 214, 10, 0.20);
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"] .top,
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .top {
+  background: #1c1c20 !important;
+  border-bottom: 2px solid #ffd60a !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"] .top .brand,
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"] .forum-enhancements-top-menu a.forum-link,
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .top .brand,
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .forum-enhancements-top-menu a.forum-link {
+  color: #f5f5f7 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"] .home-shell,
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"] .card:not(.sidebar-promotions-card),
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"] .sidebar-card:not(.sidebar-promotions-card),
+html.lsb-apple-enabled[data-lsb-theme="brutal"][data-lsb-appearance="dark"] .forum-enhancements-left-navigation,
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .home-shell,
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .card:not(.sidebar-promotions-card),
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .sidebar-card:not(.sidebar-promotions-card),
+html.lsb-apple-enabled[data-lsb-theme="brutal"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"] .forum-enhancements-left-navigation {
+  border: 2px solid #ffd60a !important;
+  box-shadow: 4px 4px 0 #ffd60a !important;
+}
+
+/* --------------------------------------------------------------------------
+   15C. Material You 莫兰迪风 (Google M3 Sage — Ultra-Rounded, Soft Tonal)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled[data-lsb-theme="morandi"] {
+  --lsb-bg: #edf3ec;
+  --lsb-bg-elevated: rgba(250, 252, 250, 0.94);
+  --lsb-bg-solid: #fafcfa;
+  --lsb-bg-secondary: #e3ece1;
+  --lsb-bg-tertiary: rgba(56, 106, 76, 0.10);
+  --lsb-bg-hover: rgba(56, 106, 76, 0.08);
+  --lsb-glass-nav: rgba(237, 243, 236, 0.86);
+  --lsb-glass-card: rgba(250, 252, 250, 0.94);
+
+  --lsb-text: #1b241d;
+  --lsb-text-secondary: #4e5e52;
+  --lsb-text-tertiary: #748578;
+  --lsb-text-quaternary: #9eae9f;
+
+  --lsb-border: rgba(27, 36, 29, 0.05);
+  --lsb-border-strong: rgba(27, 36, 29, 0.12);
+  --lsb-separator: rgba(27, 36, 29, 0.06);
+
+  --lsb-shadow-sm: 0 1px 2px rgba(27, 36, 29, 0.03);
+  --lsb-shadow-card: 0 2px 10px rgba(27, 36, 29, 0.04);
+
+  --lsb-accent: #386a4c;
+  --lsb-accent-hover: #2d593e;
+  --lsb-accent-fg: #ffffff;
+  --lsb-accent-soft: #cde3cc;
+  --lsb-accent-ring: rgba(56, 106, 76, 0.25);
+
+  --lsb-radius-xl: 24px;
+  --lsb-radius-lg: 20px;
+  --lsb-radius-md: 14px;
+  --lsb-radius-sm: 10px;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="morandi"][data-lsb-appearance="dark"],
+html.lsb-apple-enabled[data-lsb-theme="morandi"]:not([data-lsb-appearance="light"])[data-color-scheme-dark-mode-theme="dark"],
+html.lsb-apple-enabled[data-lsb-theme="morandi"]:not([data-lsb-appearance="light"])[data-dark-mode-theme="dark"],
+html.lsb-apple-enabled[data-lsb-theme="morandi"]:not([data-lsb-appearance="light"])[data-themes-color-mode="dark"] {
+  --lsb-bg: #111813;
+  --lsb-bg-elevated: rgba(26, 35, 29, 0.94);
+  --lsb-bg-solid: #1a231d;
+  --lsb-bg-secondary: #222e26;
+  --lsb-bg-tertiary: rgba(154, 212, 174, 0.14);
+  --lsb-bg-hover: rgba(154, 212, 174, 0.09);
+  --lsb-glass-nav: rgba(17, 24, 19, 0.86);
+  --lsb-glass-card: rgba(26, 35, 29, 0.94);
+
+  --lsb-text: #e3ece5;
+  --lsb-text-secondary: #9fb2a4;
+  --lsb-text-tertiary: #708275;
+  --lsb-text-quaternary: #4d5d52;
+
+  --lsb-border: rgba(227, 236, 229, 0.07);
+  --lsb-border-strong: rgba(227, 236, 229, 0.14);
+  --lsb-separator: rgba(227, 236, 229, 0.07);
+
+  --lsb-accent: #8dd1a6;
+  --lsb-accent-hover: #a5e0ba;
+  --lsb-accent-fg: #0e2416;
+  --lsb-accent-soft: rgba(141, 209, 166, 0.18);
+  --lsb-accent-ring: rgba(141, 209, 166, 0.30);
+}
+
+html.lsb-apple-enabled[data-lsb-theme="morandi"] nav.forum-enhancements-left-navigation li a {
+  border-radius: 9999px !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="morandi"] nav.forum-enhancements-left-navigation li a.active,
+html.lsb-apple-enabled[data-lsb-theme="morandi"] nav.forum-enhancements-left-navigation li.active > a {
+  background: var(--lsb-accent-soft) !important;
+  color: var(--lsb-accent) !important;
+  border-radius: 9999px !important;
+}
+
+/* --------------------------------------------------------------------------
+   15D. Linear 极客暗黑风 (Carbon Black + Indigo Glow + 1px Crisp Borders)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled[data-lsb-theme="linear"],
+html.lsb-apple-enabled[data-lsb-theme="linear"][data-lsb-appearance="light"],
+html.lsb-apple-enabled[data-lsb-theme="linear"][data-lsb-appearance="dark"],
+html.lsb-apple-enabled[data-lsb-theme="linear"][data-color-scheme-dark-mode-theme="dark"] {
+  --lsb-bg: #09090b;
+  --lsb-bg-elevated: rgba(18, 18, 22, 0.92);
+  --lsb-bg-solid: #111114;
+  --lsb-bg-secondary: #18181d;
+  --lsb-bg-tertiary: rgba(255, 255, 255, 0.06);
+  --lsb-bg-hover: rgba(255, 255, 255, 0.045);
+  --lsb-glass-nav: rgba(9, 9, 11, 0.78);
+  --lsb-glass-card: rgba(17, 17, 20, 0.88);
+  --lsb-nav-inset: rgba(255, 255, 255, 0.08);
+
+  --lsb-text: #ededef;
+  --lsb-text-secondary: #8a8f98;
+  --lsb-text-tertiary: #5c616a;
+  --lsb-text-quaternary: #3f434a;
+
+  --lsb-border: rgba(255, 255, 255, 0.08);
+  --lsb-border-strong: rgba(255, 255, 255, 0.15);
+  --lsb-separator: rgba(255, 255, 255, 0.065);
+
+  --lsb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --lsb-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 30px rgba(0, 0, 0, 0.55);
+  --lsb-shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.65);
+
+  --lsb-accent: #5e6ad2;
+  --lsb-accent-hover: #717ce8;
+  --lsb-accent-fg: #ffffff;
+  --lsb-accent-soft: rgba(94, 106, 210, 0.18);
+  --lsb-accent-ring: rgba(94, 106, 210, 0.38);
+
+  --lsb-radius-xl: 12px;
+  --lsb-radius-lg: 10px;
+  --lsb-radius-md: 8px;
+  --lsb-radius-sm: 6px;
+
+  color-scheme: dark;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="linear"] body {
+  background-color: #09090b !important;
+  background-image: radial-gradient(65% 320px at 50% 0%, rgba(94, 106, 210, 0.16), transparent 72%) !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="linear"] .btn:not(.alt):not(.danger),
+html.lsb-apple-enabled[data-lsb-theme="linear"] .btn-post,
+html.lsb-apple-enabled[data-lsb-theme="linear"] .reply-panel button[type="submit"],
+html.lsb-apple-enabled[data-lsb-theme="linear"] .quick-reply-actions button[type="submit"] {
+  border-radius: 8px !important;
+  box-shadow: 0 0 16px rgba(94, 106, 210, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="linear"] .post-list-stats,
+html.lsb-apple-enabled[data-lsb-theme="linear"] .forum-enhancements-left-count,
+html.lsb-apple-enabled[data-lsb-theme="linear"] .user-follow-panel-info b {
+  font-family: var(--lsb-font-mono) !important;
+}
+
+/* --------------------------------------------------------------------------
+   15E. Linux 终端 / VS Code 经典配色 (Catppuccin Mocha)
+   -------------------------------------------------------------------------- */
+html.lsb-apple-enabled[data-lsb-theme="vscode"],
+html.lsb-apple-enabled[data-lsb-theme="vscode"][data-lsb-appearance="light"],
+html.lsb-apple-enabled[data-lsb-theme="vscode"][data-lsb-appearance="dark"],
+html.lsb-apple-enabled[data-lsb-theme="vscode"][data-color-scheme-dark-mode-theme="dark"] {
+  --lsb-bg: #181825;
+  --lsb-bg-elevated: rgba(30, 30, 46, 0.94);
+  --lsb-bg-solid: #1e1e2e;
+  --lsb-bg-secondary: #242537;
+  --lsb-bg-tertiary: rgba(205, 214, 244, 0.08);
+  --lsb-bg-hover: rgba(205, 214, 244, 0.06);
+  --lsb-glass-nav: rgba(24, 24, 37, 0.88);
+  --lsb-glass-card: rgba(30, 30, 46, 0.94);
+  --lsb-nav-inset: rgba(205, 214, 244, 0.06);
+
+  --lsb-text: #cdd6f4;
+  --lsb-text-secondary: #a6adc8;
+  --lsb-text-tertiary: #6c7086;
+  --lsb-text-quaternary: #585b70;
+
+  --lsb-border: #313244;
+  --lsb-border-strong: #45475a;
+  --lsb-separator: rgba(49, 50, 68, 0.85);
+
+  --lsb-shadow-sm: 0 1px 2px rgba(17, 17, 27, 0.45);
+  --lsb-shadow-card: 0 6px 24px rgba(17, 17, 27, 0.45);
+  --lsb-shadow-float: 0 12px 32px rgba(17, 17, 27, 0.6);
+
+  --lsb-accent: #cba6f7;
+  --lsb-accent-hover: #d8bbfa;
+  --lsb-accent-fg: #181825;
+  --lsb-accent-soft: rgba(203, 166, 247, 0.16);
+  --lsb-accent-ring: rgba(203, 166, 247, 0.34);
+
+  --lsb-green: #a6e3a1;
+  --lsb-green-soft: rgba(166, 227, 161, 0.16);
+  --lsb-red: #f38ba8;
+  --lsb-red-soft: rgba(243, 139, 168, 0.16);
+  --lsb-orange: #fab387;
+  --lsb-orange-soft: rgba(250, 179, 135, 0.16);
+
+  --lsb-radius-xl: 10px;
+  --lsb-radius-lg: 8px;
+  --lsb-radius-md: 6px;
+  --lsb-radius-sm: 5px;
+
+  color-scheme: dark;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .top .brand,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .post-list-stats,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .forum-enhancements-left-count,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] a.post-forum-badge,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .user-uid-badge {
+  font-family: var(--lsb-font-mono) !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .post-content a,
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .post-title-row a.post-title:hover {
+  color: #89b4fa !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .post-list-stats strong {
+  color: #a6e3a1 !important;
+}
+
+html.lsb-apple-enabled[data-lsb-theme="vscode"] .post-content pre {
+  background: #11111b !important;
+  border-color: #313244 !important;
+}

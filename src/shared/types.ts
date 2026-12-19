@@ -1,0 +1,94 @@
+export type ThemeMode = 'dark' | 'light'
+
+export type PureSkinId =
+  | 'native'
+  | 'apple'
+  | 'paper'
+  | 'brutal'
+  | 'morandi'
+  | 'linear'
+  | 'vscode'
+
+export type NavSection =
+  | 'board'
+  | 'notifications'
+  | 'messages'
+  | 'favorites'
+  | 'space'
+  | 'profile'
+  | 'login'
+
+export interface SpaceLinkItem {
+  label: string
+  url: string
+}
+
+export interface ReaderTab {
+  key: string
+  title: string
+  url: string
+  isLogin?: boolean
+}
+
+export interface AuthStatus {
+  loggedIn: boolean
+  userId?: number
+  username?: string
+  avatar?: string
+  profileUrl?: string
+  notificationsUrl?: string
+  unreadCount?: number
+  cookieCount: number
+}
+
+export type UpdateStatusType =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'error'
+  | 'dev-mode'
+
+export interface UpdateState {
+  status: UpdateStatusType
+  currentVersion: string
+  latestVersion?: string
+  releaseNotes?: string
+  percent?: number
+  bytesPerSecond?: number
+  message?: string
+}
+
+export interface BossKeyConfig {
+  enabled: boolean
+  accelerator: string
+}
+
+export interface BossKeyResult {
+  ok: boolean
+  config: BossKeyConfig
+  error?: string
+}
+
+export interface ShaobingBridge {
+  windowMinimize: () => Promise<void>
+  windowToggleMaximize: () => Promise<boolean>
+  windowClose: () => Promise<void>
+  windowSetAlwaysOnTop: (flag: boolean) => Promise<boolean>
+  windowGetAlwaysOnTop: () => Promise<boolean>
+  setNativeTheme: (mode: ThemeMode) => Promise<void>
+  openExternal: (url: string) => Promise<void>
+  getAuthStatus: () => Promise<AuthStatus>
+  clearSession: () => Promise<void>
+  getAppVersion: () => Promise<string>
+  checkForUpdates: () => Promise<UpdateState>
+  downloadUpdate: () => Promise<void>
+  installUpdate: () => Promise<void>
+  getBossKeyConfig: () => Promise<BossKeyConfig>
+  setBossKeyConfig: (config: BossKeyConfig) => Promise<BossKeyResult>
+  triggerBossKey: () => Promise<void>
+  onOpenUrl: (handler: (payload: { title: string; url: string }) => void) => () => void
+  onUpdateState: (handler: (state: UpdateState) => void) => () => void
+}

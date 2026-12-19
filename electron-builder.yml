@@ -1,0 +1,46 @@
+appId: sb.linux.shaobing.desktop
+productName: 烧饼社区
+directories:
+  buildResources: build
+  output: dist
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+asar: true
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+electronLanguages:
+  - zh-CN
+  - en-US
+win:
+  executableName: 烧饼社区
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  artifactName: 'Shaobing-Community-${version}-Setup.${ext}'
+  shortcutName: 烧饼社区
+  uninstallDisplayName: 烧饼社区
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  installerLanguages:
+    - zh_CN
+    - en_US
+  language: 2052
+publish:
+  provider: github
+  owner: sunshineBoy-code
+  repo: ShaobingCommunity

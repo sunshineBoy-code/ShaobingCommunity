@@ -1,0 +1,65 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --shell-bg: #ffffff;
+  --shell-rail: #f8fafc;
+  --shell-panel: #f8fafc;
+  --shell-card: #ffffff;
+  --shell-hover: #f1f5f9;
+  --shell-border: #e2e8f0;
+  --shell-accent: #f59e0b;
+  --shell-accent-soft: rgba(245, 158, 11, 0.14);
+  --shell-accent-fg: #09090b;
+}
+
+:root.dark {
+  --shell-bg: #0f121a;
+  --shell-rail: #121621;
+  --shell-panel: #171b27;
+  --shell-card: #1c2130;
+  --shell-hover: #22283a;
+  --shell-border: #262b3b;
+  --shell-accent: #f59e0b;
+  --shell-accent-soft: rgba(245, 158, 11, 0.15);
+  --shell-accent-fg: #09090b;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+}
+
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--shell-accent);
+}
