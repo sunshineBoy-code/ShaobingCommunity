@@ -56,6 +56,41 @@
   pointer-events: none !important;
 }
 
+.release-notes-body h1,
+.release-notes-body h2,
+.release-notes-body h3 {
+  font-weight: 700;
+  margin-top: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.release-notes-body h2 {
+  font-size: 13px;
+}
+
+.release-notes-body h3 {
+  font-size: 12px;
+}
+
+.release-notes-body ul,
+.release-notes-body ol {
+  padding-left: 1.15rem;
+  list-style-type: disc;
+  margin: 0.25rem 0;
+}
+
+.release-notes-body li {
+  margin: 0.15rem 0;
+}
+
+.release-notes-body code {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 11px;
+  background: rgba(161, 161, 170, 0.18);
+  padding: 0.08rem 0.3rem;
+  border-radius: 4px;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

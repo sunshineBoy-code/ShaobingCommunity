@@ -44,18 +44,49 @@ export class AppAutoUpdater {
     return firstLine.length > 140 ? `${firstLine.slice(0, 140)}...` : firstLine
   }
 
+  private extractNotes(raw: unknown): string {
+    if (typeof raw === 'string') return raw.trim()
+    if (Array.isArray(raw)) {
+      return raw
+        .map((n: any) => (typeof n === 'string' ? n : n?.note || ''))
+        .filter(Boolean)
+        .join('\n')
+        .trim()
+    }
+    return ''
+  }
+
+  private async fetchReleaseNotesFallback(version?: string): Promise<string> {
+    if (!version) return ''
+    try {
+      const tag = version.startsWith('v') ? version : `v${version}`
+      const res = await fetch(
+        `https://api.github.com/repos/sunshineBoy-code/ShaobingCommunity/releases/tags/${encodeURIComponent(tag)}`,
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'ShaobingCommunity-Updater'
+          }
+        }
+      )
+      if (!res.ok) return ''
+      const data = (await res.json()) as { body?: string }
+      return (data.body || '').trim()
+    } catch {
+      return ''
+    }
+  }
+
   private bindEvents(): void {
     autoUpdater.on('checking-for-update', () => {
       this.emit({ status: 'checking', message: '正在检查新版本...' })
     })
 
-    autoUpdater.on('update-available', (info) => {
-      const notes =
-        typeof info.releaseNotes === 'string'
-          ? info.releaseNotes
-          : Array.isArray(info.releaseNotes)
-            ? info.releaseNotes.map((n) => n.note).filter(Boolean).join('\n')
-            : ''
+    autoUpdater.on('update-available', async (info) => {
+      let notes = this.extractNotes(info.releaseNotes)
+      if (!notes) {
+        notes = await this.fetchReleaseNotesFallback(info.version)
+      }
       this.emit({
         status: 'available',
         latestVersion: info.version,
@@ -64,10 +95,16 @@ export class AppAutoUpdater {
       })
     })
 
-    autoUpdater.on('update-not-available', (info) => {
+    autoUpdater.on('update-not-available', async (info) => {
+      const ver = info?.version || app.getVersion()
+      let notes = this.extractNotes(info?.releaseNotes)
+      if (!notes) {
+        notes = await this.fetchReleaseNotesFallback(ver)
+      }
       this.emit({
         status: 'not-available',
-        latestVersion: info?.version || app.getVersion(),
+        latestVersion: ver,
+        releaseNotes: notes,
         message: '当前已是最新版本'
       })
     })
@@ -81,10 +118,15 @@ export class AppAutoUpdater {
       })
     })
 
-    autoUpdater.on('update-downloaded', (info) => {
+    autoUpdater.on('update-downloaded', async (info) => {
+      let notes = this.extractNotes(info.releaseNotes) || this.state.releaseNotes || ''
+      if (!notes) {
+        notes = await this.fetchReleaseNotesFallback(info.version)
+      }
       this.emit({
         status: 'downloaded',
         latestVersion: info.version,
+        releaseNotes: notes,
         percent: 100,
         message: `v${info.version} 下载完成，重启即可安装`
       })

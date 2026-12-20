@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import MarkdownIt from 'markdown-it'
+import DOMPurify from 'dompurify'
 import {
   X,
   Palette,
@@ -21,6 +23,15 @@ import { PURESB_SKINS } from '../data/themes'
 import logoPng from '../assets/logo.png'
 
 const store = useAppStore()
+const md = new MarkdownIt({ breaks: true, linkify: true })
+
+const renderedReleaseNotes = computed(() => {
+  const raw = (store.updateState.releaseNotes || '').trim()
+  if (!raw) return ''
+  // electron-updater may supply rendered HTML from GitHub Atom feed or raw Markdown from API
+  const html = /<[a-z][\s\S]*>/i.test(raw) ? raw : md.render(raw)
+  return DOMPurify.sanitize(html)
+})
 
 const isRecordingKey = ref(false)
 const bossKeyFeedback = ref('')
@@ -660,6 +671,17 @@ onUnmounted(() => {
                   '启动软件后会自动静默检查 GitHub Releases 最新版本，发现更新后可一键下载并安装。'
                 }}
               </p>
+
+              <!-- Rendered Changelog / Release Notes -->
+              <div
+                v-if="renderedReleaseNotes"
+                class="mt-3 max-h-48 overflow-y-auto rounded-xl border border-lindo-border bg-lindo-bg/80 p-3 text-xs leading-relaxed text-zinc-700 dark:text-zinc-200"
+              >
+                <div class="mb-1.5 flex items-center justify-between text-[11px] font-bold text-lindo-accent">
+                  <span>更新日志（v{{ store.updateState.latestVersion || store.appVersion }}）</span>
+                </div>
+                <div class="release-notes-body space-y-1.5" v-html="renderedReleaseNotes" />
+              </div>
 
               <div v-if="store.updateState.status === 'downloading'" class="mt-3 space-y-1.5">
                 <div class="h-2 w-full overflow-hidden rounded-full bg-lindo-hover">

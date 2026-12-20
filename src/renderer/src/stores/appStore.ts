@@ -427,6 +427,23 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
+  function openPromotionsInline(): void {
+    activeSection.value = 'promos'
+    const existing = tabs.value.find((t) => t.isPromos)
+    if (existing) {
+      activeTabKey.value = existing.key
+      return
+    }
+    const key = 'tab-promos'
+    tabs.value.push({
+      key,
+      title: '推广领积分',
+      url: LINUXSB_HOME,
+      isPromos: true
+    })
+    activeTabKey.value = key
+  }
+
   function openSpaceItem(label: string, url: string): void {
     spacePopoverOpen.value = false
     if (!authStatus.value.loggedIn) {
@@ -701,6 +718,7 @@ export const useAppStore = defineStore('app', () => {
     openNotificationsInline,
     openDirectMessagesInline,
     openFavoritesInline,
+    openPromotionsInline,
     openSpaceItem,
     toggleSpacePopover,
     updateSpaceLinks,

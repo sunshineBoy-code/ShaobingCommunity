@@ -19,7 +19,8 @@ import {
   ArrowLeftToLine,
   ArrowRightToLine,
   Trash2,
-  XCircle
+  XCircle,
+  Sparkles
 } from 'lucide-vue-next'
 import { useAppStore, LINUXSB_HOME } from '../stores/appStore'
 import { buildPurifyCss, buildPurifyScript } from '../utils/sitePurifier'
@@ -142,8 +143,14 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
 
+function getPaneModeForTab(key: string): 'reader' | 'promos' {
+  const tab = store.tabs.find((t) => t.key === key)
+  return tab?.isPromos ? 'promos' : 'reader'
+}
+
 async function purifyWebview(key: string, el: any, replaceOldCss = false): Promise<void> {
   if (!el) return
+  const paneMode = getPaneModeForTab(key)
   try {
     if (replaceOldCss) {
       const oldKey = cssKeyMap.get(key)
@@ -152,9 +159,9 @@ async function purifyWebview(key: string, el: any, replaceOldCss = false): Promi
         cssKeyMap.delete(key)
       }
     }
-    const nextKey = await el.insertCSS(buildPurifyCss('reader', store.effectiveTheme, store.skin))
+    const nextKey = await el.insertCSS(buildPurifyCss(paneMode, store.effectiveTheme, store.skin))
     if (nextKey) cssKeyMap.set(key, nextKey)
-    await el.executeJavaScript(buildPurifyScript('reader', store.effectiveTheme, store.skin))
+    await el.executeJavaScript(buildPurifyScript(paneMode, store.effectiveTheme, store.skin))
   } catch {
     // ignore if webview not ready
   }
@@ -221,6 +228,8 @@ function bindWebviewRef(key: string, el: any): void {
   })
 
   el.addEventListener('page-title-updated', (e: any) => {
+    const tab = store.tabs.find((t) => t.key === key)
+    if (tab?.isPromos) return
     const raw = String(e.title || '')
       .replace(/\s*[-·|]\s*烧饼社区.*$/i, '')
       .replace(/\s*[-·|]\s*LINUX\s*SB.*$/i, '')
@@ -315,6 +324,7 @@ function handleClose(): void {
           @contextmenu.prevent.stop="openTabContextMenu($event, tab.key)"
         >
           <LogIn v-if="tab.isLogin" class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
+          <Sparkles v-else-if="tab.isPromos" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
           <FileText v-else class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
           <span class="truncate">{{ tab.title }}</span>
           <span
