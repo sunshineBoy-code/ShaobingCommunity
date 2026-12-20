@@ -9,8 +9,9 @@ import MySpacePopover from './components/MySpacePopover.vue'
 
 const FEED_WIDTH_KEY = 'shaobing:feed_width'
 const DEFAULT_FEED_WIDTH = 430
-const MIN_FEED_WIDTH = 300
-const MAX_FEED_WIDTH = 680
+const MIN_FEED_WIDTH = 280
+const MAX_FEED_WIDTH = 820
+const MIN_READER_WIDTH = 340
 
 function loadSavedFeedWidth(): number {
   try {
@@ -27,66 +28,128 @@ function loadSavedFeedWidth(): number {
 const store = useAppStore()
 const feedWidth = ref(loadSavedFeedWidth())
 const isResizing = ref(false)
-const previewFeedWidth = ref(feedWidth.value)
+const feedWrapRef = ref<HTMLElement | null>(null)
+const splitterRef = ref<HTMLElement | null>(null)
 
+let activePointerId: number | null = null
+let startClientX = 0
+let startWidth = DEFAULT_FEED_WIDTH
+let currentDragWidth = feedWidth.value
+let latestClientX = 0
 let rafId: number | null = null
-let pendingClientX = 0
 
 const railWidth = computed(() => (store.railCollapsed ? 60 : 156))
-const guideOffsetX = computed(() => railWidth.value + previewFeedWidth.value)
 
-function clampFeedWidth(clientX: number): number {
-  const maxByViewport = Math.max(MIN_FEED_WIDTH, window.innerWidth - railWidth.value - 360)
+function clampWidth(rawWidth: number): number {
+  const maxByViewport = Math.max(
+    MIN_FEED_WIDTH,
+    window.innerWidth - railWidth.value - MIN_READER_WIDTH
+  )
   const upper = Math.min(MAX_FEED_WIDTH, maxByViewport)
-  return Math.round(Math.min(upper, Math.max(MIN_FEED_WIDTH, clientX - railWidth.value)))
+  return Math.round(Math.min(upper, Math.max(MIN_FEED_WIDTH, rawWidth)))
 }
 
-function startResize(e: MouseEvent): void {
+function applyDragFrame(): void {
+  rafId = null
+  if (!isResizing.value) return
+  const next = clampWidth(startWidth + (latestClientX - startClientX))
+  if (next === currentDragWidth) return
+  currentDragWidth = next
+  if (feedWrapRef.value) {
+    feedWrapRef.value.style.width = `${next}px`
+  }
+}
+
+function onSplitterPointerDown(e: PointerEvent): void {
+  if (e.button !== 0) return
   e.preventDefault()
+
+  const handle = splitterRef.value
+  activePointerId = e.pointerId
+  startClientX = e.clientX
+  latestClientX = e.clientX
+  startWidth = feedWidth.value
+  currentDragWidth = feedWidth.value
   isResizing.value = true
-  previewFeedWidth.value = feedWidth.value
-  pendingClientX = e.clientX
-  window.addEventListener('mousemove', onMouseMove, { passive: true })
-  window.addEventListener('mouseup', stopResize)
-  window.addEventListener('blur', stopResize)
+
+  // Lock pointer synchronously on frame 0 so <webview> can never steal events or cause drift
+  try {
+    handle?.setPointerCapture(e.pointerId)
+  } catch {
+    // ignore
+  }
+  document.documentElement.classList.add('is-resizing')
 }
 
-function onMouseMove(e: MouseEvent): void {
-  if (!isResizing.value) return
-  pendingClientX = e.clientX
-  if (rafId !== null) return
-  rafId = window.requestAnimationFrame(() => {
-    rafId = null
-    previewFeedWidth.value = clampFeedWidth(pendingClientX)
-  })
+function onSplitterPointerMove(e: PointerEvent): void {
+  if (!isResizing.value || e.pointerId !== activePointerId) return
+  latestClientX = e.clientX
+  if (rafId === null) {
+    rafId = window.requestAnimationFrame(applyDragFrame)
+  }
 }
 
-function stopResize(): void {
+function finishResize(e?: PointerEvent): void {
   if (!isResizing.value) return
-  isResizing.value = false
+  if (e && activePointerId !== null && e.pointerId !== activePointerId) return
+
   if (rafId !== null) {
     window.cancelAnimationFrame(rafId)
     rafId = null
   }
-  window.removeEventListener('mousemove', onMouseMove)
-  window.removeEventListener('mouseup', stopResize)
-  window.removeEventListener('blur', stopResize)
 
-  feedWidth.value = previewFeedWidth.value
+  // Apply final frame accurately
+  const finalWidth = clampWidth(startWidth + (latestClientX - startClientX))
+  currentDragWidth = finalWidth
+  feedWidth.value = finalWidth
+  if (feedWrapRef.value) {
+    feedWrapRef.value.style.width = `${finalWidth}px`
+  }
+
+  const handle = splitterRef.value
+  if (activePointerId !== null) {
+    try {
+      if (handle?.hasPointerCapture(activePointerId)) {
+        handle.releasePointerCapture(activePointerId)
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  activePointerId = null
+  isResizing.value = false
+  document.documentElement.classList.remove('is-resizing')
+
   try {
-    localStorage.setItem(FEED_WIDTH_KEY, String(feedWidth.value))
+    localStorage.setItem(FEED_WIDTH_KEY, String(finalWidth))
   } catch {
     // ignore
   }
 }
 
 function resetFeedWidth(): void {
-  feedWidth.value = DEFAULT_FEED_WIDTH
-  previewFeedWidth.value = DEFAULT_FEED_WIDTH
+  const next = clampWidth(DEFAULT_FEED_WIDTH)
+  feedWidth.value = next
+  currentDragWidth = next
+  if (feedWrapRef.value) {
+    feedWrapRef.value.style.width = `${next}px`
+  }
   try {
-    localStorage.setItem(FEED_WIDTH_KEY, String(DEFAULT_FEED_WIDTH))
+    localStorage.setItem(FEED_WIDTH_KEY, String(next))
   } catch {
     // ignore
+  }
+}
+
+function handleWindowResize(): void {
+  const clamped = clampWidth(feedWidth.value)
+  if (clamped !== feedWidth.value) {
+    feedWidth.value = clamped
+    currentDragWidth = clamped
+    if (feedWrapRef.value) {
+      feedWrapRef.value.style.width = `${clamped}px`
+    }
   }
 }
 
@@ -124,12 +187,14 @@ onMounted(() => {
   void store.init()
   window.addEventListener('keydown', handleGlobalKeydown)
   window.addEventListener('wheel', handleGlobalWheel, { passive: false })
+  window.addEventListener('resize', handleWindowResize)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
   window.removeEventListener('wheel', handleGlobalWheel)
-  stopResize()
+  window.removeEventListener('resize', handleWindowResize)
+  finishResize()
 })
 </script>
 
@@ -139,47 +204,50 @@ onUnmounted(() => {
   >
     <NavRail />
 
-    <div :style="{ width: `${feedWidth}px` }" class="h-full shrink-0">
+    <div
+      ref="feedWrapRef"
+      :style="{ width: `${feedWidth}px` }"
+      class="h-full shrink-0 will-change-[width]"
+    >
       <FeedPanel />
     </div>
 
-    <!-- Wide invisible grab handle + crisp center bar; double-click to reset -->
+    <!-- Real-time Pointer-Captured Split Handle (zero jump, zero drift, continuous resize!) -->
     <div
-      class="group relative z-20 -mx-1 flex h-full w-2 shrink-0 cursor-col-resize items-center justify-center"
-      title="拖拽调整帖子流宽度（双击恢复默认宽度）"
-      @mousedown="startResize"
+      ref="splitterRef"
+      class="group relative z-30 -mx-1.5 flex h-full w-3 shrink-0 touch-none cursor-col-resize items-center justify-center"
+      title="按住左右拖动调节分屏比例（双击恢复默认）"
+      @pointerdown="onSplitterPointerDown"
+      @pointermove="onSplitterPointerMove"
+      @pointerup="finishResize"
+      @pointercancel="finishResize"
+      @lostpointercapture="finishResize"
       @dblclick="resetFeedWidth"
     >
       <div
-        class="h-full w-[2px] transition-colors"
-        :class="isResizing ? 'bg-lindo-accent' : 'bg-transparent group-hover:bg-lindo-accent/70'"
+        class="h-full w-[2px] transition-colors duration-100"
+        :class="
+          isResizing
+            ? 'bg-lindo-accent shadow-[0_0_8px_var(--shell-accent)]'
+            : 'bg-transparent group-hover:bg-lindo-accent/70'
+        "
+      />
+      <div
+        class="pointer-events-none absolute h-8 w-1 rounded-full transition-opacity duration-150"
+        :class="
+          isResizing
+            ? 'bg-lindo-accent opacity-100'
+            : 'bg-lindo-accent/80 opacity-0 group-hover:opacity-100'
+        "
       />
     </div>
 
     <ReaderPanel />
 
-    <!-- Full-screen drag shield + 120fps GPU ghost guide line (prevents webview stealing mouse events & eliminates resize lag!) -->
-    <div
-      v-if="isResizing"
-      class="fixed inset-0 z-50 cursor-col-resize select-none"
-      @mouseup="stopResize"
-    >
-      <div
-        class="pointer-events-none fixed bottom-0 left-0 top-0 w-[2px] bg-lindo-accent shadow-[0_0_12px_var(--shell-accent)] will-change-transform"
-        :style="{ transform: `translate3d(${guideOffsetX}px, 0, 0)` }"
-      >
-        <span
-          class="absolute left-2 top-1/2 -translate-y-1/2 rounded-md border border-lindo-border bg-lindo-card px-2 py-0.5 font-mono text-[11px] font-bold text-lindo-accent shadow-lg"
-        >
-          {{ previewFeedWidth }}px
-        </span>
-      </div>
-    </div>
-
     <!-- Scheme A Floating My Space Popover -->
     <MySpacePopover />
 
-    <!-- PureSB Theme Switcher, Boss Key & Auto-Update Modal -->
+    <!-- PureSB Theme Switcher, General Settings, Boss Key & Auto-Update Modal -->
     <ThemeUpdateModal />
   </main>
 </template>
