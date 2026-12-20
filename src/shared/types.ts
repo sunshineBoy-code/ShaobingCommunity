@@ -14,6 +14,7 @@ export type NavSection =
   | 'notifications'
   | 'messages'
   | 'favorites'
+  | 'promos'
   | 'space'
   | 'profile'
   | 'login'
@@ -28,6 +29,7 @@ export interface ReaderTab {
   title: string
   url: string
   isLogin?: boolean
+  isPromos?: boolean
 }
 
 export interface AuthStatus {

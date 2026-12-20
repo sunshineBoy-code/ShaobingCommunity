@@ -15,6 +15,7 @@ import {
   Bell,
   Mail,
   Star,
+  Sparkles,
   ChevronRight,
   Grid2x2,
   PenSquare,
@@ -212,6 +213,21 @@ function getBoardIcon(id: string) {
         >
           <Star class="h-3.5 w-3.5 shrink-0" />
           <span v-if="!isCompact">我的收藏</span>
+        </button>
+
+        <button
+          class="flex w-full items-center rounded-lg py-1.5 text-xs font-medium transition-colors"
+          :class="[
+            isCompact ? 'justify-center px-0' : 'gap-2 px-2.5',
+            store.activeSection === 'promos'
+              ? 'bg-lindo-accentSoft font-semibold text-lindo-accent'
+              : 'text-zinc-600 hover:bg-lindo-hover dark:text-zinc-400 dark:hover:text-zinc-100'
+          ]"
+          title="社区推广位（点击/隐藏广告领积分）"
+          @click="store.openPromotionsInline()"
+        >
+          <Sparkles class="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <span v-if="!isCompact">推广领积分</span>
         </button>
 
         <!-- Scheme A Trigger: Floating Grouped Popover for All 19 Space Features -->
