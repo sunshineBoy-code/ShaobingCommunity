@@ -59,13 +59,25 @@ jobs:
             "X-GitHub-Api-Version" = "2022-11-28"
           }
           try {
-            $notes = Invoke-RestMethod -Method Post `
-              -Uri "https://api.github.com/repos/${{ github.repository }}/releases/generate-notes" `
-              -Headers $headers `
-              -ContentType "application/json" `
-              -Body (@{ tag_name = $tag } | ConvertTo-Json)
+            $bodyText = ""
+            if (Test-Path "CHANGELOG.md") {
+              $md = Get-Content -Path "CHANGELOG.md" -Raw -Encoding UTF8
+              $pattern = "(?ms)^##\s+" + [regex]::Escape($tag) + "\b.*?(?=^##\s+v|\z)"
+              $m = [regex]::Match($md, $pattern)
+              if ($m.Success) {
+                $bodyText = $m.Value.Trim()
+              }
+            }
+            if (-not $bodyText) {
+              $notes = Invoke-RestMethod -Method Post `
+                -Uri "https://api.github.com/repos/${{ github.repository }}/releases/generate-notes" `
+                -Headers $headers `
+                -ContentType "application/json" `
+                -Body (@{ tag_name = $tag } | ConvertTo-Json)
+              $bodyText = $notes.body
+            }
             $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" -Headers $headers
-            $payload = @{ name = "烧饼社区 $tag"; body = $notes.body; draft = $false; make_latest = "true" } | ConvertTo-Json -Depth 5
+            $payload = @{ name = "烧饼社区 $tag"; body = $bodyText; draft = $false; make_latest = "true" } | ConvertTo-Json -Depth 5
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
             Invoke-RestMethod -Method Patch `
               -Uri "https://api.github.com/repos/${{ github.repository }}/releases/$($rel.id)" `

@@ -46,6 +46,16 @@
   -webkit-app-region: no-drag;
 }
 
+.is-resizing,
+.is-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+.is-resizing webview {
+  pointer-events: none !important;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
