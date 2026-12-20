@@ -72,6 +72,15 @@ export interface BossKeyResult {
   error?: string
 }
 
+export interface AppPreferences {
+  disableHardwareAcceleration: boolean
+  closeToTray: boolean
+  desktopNotifications: boolean
+  openAtLogin: boolean
+}
+
+export type SettingsTabId = 'theme' | 'general' | 'bosskey' | 'update'
+
 export interface ShaobingBridge {
   windowMinimize: () => Promise<void>
   windowToggleMaximize: () => Promise<boolean>
@@ -89,7 +98,13 @@ export interface ShaobingBridge {
   getBossKeyConfig: () => Promise<BossKeyConfig>
   setBossKeyConfig: (config: BossKeyConfig) => Promise<BossKeyResult>
   triggerBossKey: () => Promise<void>
+  getPreferences: () => Promise<AppPreferences>
+  setPreferences: (patch: Partial<AppPreferences>) => Promise<AppPreferences>
+  relaunchApp: () => Promise<void>
+  openLogDir: () => Promise<string>
   onOpenUrl: (handler: (payload: { title: string; url: string }) => void) => () => void
-  onOpenSettings: (handler: (tab: 'theme' | 'bosskey' | 'update') => void) => () => void
+  onOpenSettings: (handler: (tab: SettingsTabId) => void) => () => void
+  onOpenNotifications: (handler: () => void) => () => void
+  onTriggerSearch: (handler: (query: string) => void) => () => void
   onUpdateState: (handler: (state: UpdateState) => void) => () => void
 }

@@ -15,6 +15,7 @@ export class MainWindowManager {
   private mainWindow: BrowserWindow | null = null
   private stateFilePath: string
   private savedBounds: SavedBounds | null = null
+  private saveTimer: NodeJS.Timeout | null = null
 
   constructor() {
     this.stateFilePath = join(app.getPath('userData'), 'shaobing-window-state.json')
@@ -26,12 +27,20 @@ export class MainWindowManager {
       if (existsSync(this.stateFilePath)) {
         const raw = JSON.parse(readFileSync(this.stateFilePath, 'utf-8'))
         const b = raw?.merged || raw
-        if (b && typeof b.width === 'number' && b.width >= 900 && b.height >= 540) {
+        if (
+          b &&
+          Number.isFinite(Number(b.x)) &&
+          Number.isFinite(Number(b.y)) &&
+          Number.isFinite(Number(b.width)) &&
+          Number.isFinite(Number(b.height)) &&
+          Number(b.width) >= 900 &&
+          Number(b.height) >= 540
+        ) {
           this.savedBounds = {
-            x: Number(b.x),
-            y: Number(b.y),
-            width: Number(b.width),
-            height: Number(b.height)
+            x: Math.round(Number(b.x)),
+            y: Math.round(Number(b.y)),
+            width: Math.round(Number(b.width)),
+            height: Math.round(Number(b.height))
           }
         }
       }
@@ -40,18 +49,38 @@ export class MainWindowManager {
     }
   }
 
-  private saveBounds(win: BrowserWindow): void {
-    if (win.isDestroyed() || win.isMinimized() || win.isMaximized()) return
-    this.savedBounds = win.getBounds()
+  private scheduleSaveBounds(win: BrowserWindow): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer)
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null
+      if (win.isDestroyed() || win.isMinimized() || win.isMaximized()) return
+      this.savedBounds = win.getBounds()
+      try {
+        writeFileSync(this.stateFilePath, JSON.stringify(this.savedBounds, null, 2), 'utf-8')
+      } catch {
+        // ignore
+      }
+    }, 400)
+  }
+
+  private isBoundsVisibleOnAnyDisplay(bounds: SavedBounds): boolean {
     try {
-      writeFileSync(this.stateFilePath, JSON.stringify(this.savedBounds, null, 2), 'utf-8')
+      const displays = screen.getAllDisplays()
+      return displays.some((d) => {
+        const wa = d.workArea
+        const overlapX = Math.min(bounds.x + bounds.width, wa.x + wa.width) - Math.max(bounds.x, wa.x)
+        const overlapY = Math.min(bounds.y + bounds.height, wa.y + wa.height) - Math.max(bounds.y, wa.y)
+        return overlapX >= 120 && overlapY >= 120
+      })
     } catch {
-      // ignore
+      return false
     }
   }
 
   private getDefaultBounds(): SavedBounds {
-    if (this.savedBounds) return this.savedBounds
+    if (this.savedBounds && this.isBoundsVisibleOnAnyDisplay(this.savedBounds)) {
+      return this.savedBounds
+    }
     const area = screen.getPrimaryDisplay().workArea
     const width = Math.min(1380, Math.floor(area.width * 0.9))
     const height = Math.min(860, Math.floor(area.height * 0.88))
@@ -63,7 +92,7 @@ export class MainWindowManager {
     }
   }
 
-  private resolveAppIcon() {
+  public resolveAppIcon() {
     const candidates = [
       join(process.resourcesPath, 'icon.png'),
       join(__dirname, '../../build/icon.png'),
@@ -120,16 +149,22 @@ export class MainWindowManager {
       win.show()
     })
 
-    const onMoveOrResize = () => this.saveBounds(win)
+    const onMoveOrResize = () => this.scheduleSaveBounds(win)
     win.on('moved', onMoveOrResize)
     win.on('resized', onMoveOrResize)
 
     win.on('closed', () => {
+      if (this.saveTimer) {
+        clearTimeout(this.saveTimer)
+        this.saveTimer = null
+      }
       this.mainWindow = null
     })
 
     win.webContents.setWindowOpenHandler(({ url }) => {
-      shell.openExternal(url)
+      if (/^(https?:|mailto:)/i.test(url)) {
+        void shell.openExternal(url).catch(() => {})
+      }
       return { action: 'deny' }
     })
 
