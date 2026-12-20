@@ -169,6 +169,19 @@ watch(
   }
 )
 
+watch(
+  () => store.zoomFactor,
+  (z) => {
+    for (const el of webviewMap.values()) {
+      try {
+        el.setZoomFactor?.(z)
+      } catch {
+        // ignore
+      }
+    }
+  }
+)
+
 function revealTabSoon(key: string): void {
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
@@ -194,6 +207,11 @@ function bindWebviewRef(key: string, el: any): void {
 
   el.addEventListener('dom-ready', async () => {
     cssKeyMap.delete(key)
+    try {
+      el.setZoomFactor?.(store.zoomFactor)
+    } catch {
+      // ignore
+    }
     await purifyWebview(key, el, false)
     revealTabSoon(key)
   })
@@ -318,6 +336,15 @@ function handleClose(): void {
 
       <!-- Compact Action Toolbar + Window Controls -->
       <div class="no-drag flex shrink-0 items-center gap-0.5">
+        <button
+          v-if="store.zoomFactor !== 1"
+          class="mr-0.5 rounded-lg border border-lindo-border bg-lindo-card px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-lindo-accent transition hover:border-lindo-accent"
+          title="当前缩放比例（点击恢复 100%，支持 Ctrl+加减号）"
+          @click="store.resetZoom()"
+        >
+          {{ Math.round(store.zoomFactor * 100) }}%
+        </button>
+
         <button
           v-if="store.hasUpdateReady"
           class="mr-1 flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-400 transition hover:bg-emerald-500/25"

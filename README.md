@@ -8,7 +8,7 @@
 
 基于 **Electron + Vue 3 + Tailwind CSS + PureSB 主题引擎** 全新重构
 
-![Version](https://img.shields.io/badge/version-1.0.2-f59e0b?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.3-f59e0b?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4?style=flat-square)
 ![Stack](https://img.shields.io/badge/stack-Electron%20%2B%20Vue%203%20%2B%20Tailwind-42b883?style=flat-square)
 ![Themes](https://img.shields.io/badge/themes-PureSB%206%2B1-818cf8?style=flat-square)

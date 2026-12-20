@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BossKeyConfig, ShaobingBridge, ThemeMode, UpdateState } from '../shared/types'
+import type {
+  AppPreferences,
+  BossKeyConfig,
+  SettingsTabId,
+  ShaobingBridge,
+  ThemeMode,
+  UpdateState
+} from '../shared/types'
 
 const api: ShaobingBridge = {
   windowMinimize: () => ipcRenderer.invoke('shaobing:win-minimize'),
@@ -18,6 +25,11 @@ const api: ShaobingBridge = {
   getBossKeyConfig: () => ipcRenderer.invoke('shaobing:get-boss-key'),
   setBossKeyConfig: (config: BossKeyConfig) => ipcRenderer.invoke('shaobing:set-boss-key', config),
   triggerBossKey: () => ipcRenderer.invoke('shaobing:trigger-boss-key'),
+  getPreferences: () => ipcRenderer.invoke('shaobing:get-preferences'),
+  setPreferences: (patch: Partial<AppPreferences>) =>
+    ipcRenderer.invoke('shaobing:set-preferences', patch),
+  relaunchApp: () => ipcRenderer.invoke('shaobing:relaunch-app'),
+  openLogDir: () => ipcRenderer.invoke('shaobing:open-log-dir'),
   onOpenUrl: (handler) => {
     const listener = (
       _event: Electron.IpcRendererEvent,
@@ -27,12 +39,19 @@ const api: ShaobingBridge = {
     return () => ipcRenderer.removeListener('shaobing:open-url', listener)
   },
   onOpenSettings: (handler) => {
-    const listener = (
-      _event: Electron.IpcRendererEvent,
-      tab: 'theme' | 'bosskey' | 'update'
-    ) => handler(tab)
+    const listener = (_event: Electron.IpcRendererEvent, tab: SettingsTabId) => handler(tab)
     ipcRenderer.on('shaobing:open-settings', listener)
     return () => ipcRenderer.removeListener('shaobing:open-settings', listener)
+  },
+  onOpenNotifications: (handler) => {
+    const listener = () => handler()
+    ipcRenderer.on('shaobing:open-notifications', listener)
+    return () => ipcRenderer.removeListener('shaobing:open-notifications', listener)
+  },
+  onTriggerSearch: (handler) => {
+    const listener = (_event: Electron.IpcRendererEvent, query: string) => handler(query)
+    ipcRenderer.on('shaobing:trigger-search', listener)
+    return () => ipcRenderer.removeListener('shaobing:trigger-search', listener)
   },
   onUpdateState: (handler: (state: UpdateState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: UpdateState) => handler(state)

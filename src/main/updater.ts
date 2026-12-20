@@ -131,7 +131,14 @@ export class AppAutoUpdater {
 
   public async downloadUpdate(): Promise<void> {
     if (!app.isPackaged) return
-    await autoUpdater.downloadUpdate()
+    try {
+      await autoUpdater.downloadUpdate()
+    } catch (err) {
+      this.emit({
+        status: 'error',
+        message: this.formatFriendlyError(err)
+      })
+    }
   }
 
   public installUpdate(): void {

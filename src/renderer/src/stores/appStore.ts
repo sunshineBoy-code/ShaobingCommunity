@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import type {
+  AppPreferences,
   AuthStatus,
   BossKeyConfig,
   BossKeyResult,
   NavSection,
   PureSkinId,
   ReaderTab,
+  SettingsTabId,
   SpaceLinkItem,
   ThemeMode,
   UpdateState
@@ -20,6 +22,9 @@ const SKIN_STORAGE_KEY = 'shaobing:skin'
 const PROFILE_STORAGE_KEY = 'shaobing:profile_cache'
 const SPACE_LINKS_KEY = 'shaobing:space_links_cache'
 const RAIL_COLLAPSED_KEY = 'shaobing:rail_collapsed'
+const ZOOM_STORAGE_KEY = 'shaobing:zoom_factor'
+const RESTORE_TABS_KEY = 'shaobing:restore_tabs'
+const SAVED_TABS_KEY = 'shaobing:saved_tabs'
 
 export const LINUXSB_HOME = 'https://linux.sb/'
 export const LINUXSB_LOGIN = 'https://linux.sb/login'
@@ -51,15 +56,68 @@ function loadCachedSpaceLinks(): SpaceLinkItem[] {
   }
 }
 
+function loadZoomFactor(): number {
+  try {
+    const val = Number(localStorage.getItem(ZOOM_STORAGE_KEY))
+    if (Number.isFinite(val) && val >= 0.75 && val <= 1.5) {
+      return Math.round(val * 100) / 100
+    }
+  } catch {
+    // ignore
+  }
+  return 1
+}
+
+function loadRestoreTabsFlag(): boolean {
+  const raw = localStorage.getItem(RESTORE_TABS_KEY)
+  return raw === null ? true : raw === '1'
+}
+
+function loadSavedTabs(shouldRestore: boolean): { tabs: ReaderTab[]; activeKey: string } {
+  if (!shouldRestore) return { tabs: [], activeKey: '' }
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVED_TABS_KEY) || '{}') as {
+      tabs?: ReaderTab[]
+      activeKey?: string
+    }
+    const list = Array.isArray(raw.tabs)
+      ? raw.tabs
+          .filter((t) => t && t.key && t.url && !t.isLogin)
+          .slice(0, 12)
+      : []
+    const activeKey =
+      raw.activeKey && list.some((t) => t.key === raw.activeKey)
+        ? raw.activeKey
+        : list[list.length - 1]?.key || ''
+    return { tabs: list, activeKey }
+  } catch {
+    return { tabs: [], activeKey: '' }
+  }
+}
+
 export const useAppStore = defineStore('app', () => {
   const theme = ref<ThemeMode>((localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode) || 'dark')
   const skin = ref<PureSkinId>((localStorage.getItem(SKIN_STORAGE_KEY) as PureSkinId) || 'native')
   const alwaysOnTop = ref(false)
   const railCollapsed = ref(localStorage.getItem(RAIL_COLLAPSED_KEY) === '1')
   const settingsModalOpen = ref(false)
-  const settingsModalTab = ref<'theme' | 'bosskey' | 'update'>('theme')
+  const settingsModalTab = ref<SettingsTabId>('theme')
   const spacePopoverOpen = ref(false)
   const bossKey = ref<BossKeyConfig>({ enabled: true, accelerator: 'Alt+Q' })
+
+  const preferences = ref<AppPreferences>({
+    disableHardwareAcceleration: false,
+    closeToTray: false,
+    desktopNotifications: true,
+    openAtLogin: false
+  })
+  const compatModeChanged = ref(false)
+
+  const zoomFactor = ref<number>(loadZoomFactor())
+  const restoreTabs = ref<boolean>(loadRestoreTabsFlag())
+  const pendingSearchQuery = ref('')
+  const searchTriggerCounter = ref(0)
+  const searchFocusCounter = ref(0)
 
   const activeSection = ref<NavSection>('board')
   const activeBoardId = ref<string>('all')
@@ -68,8 +126,9 @@ export const useAppStore = defineStore('app', () => {
   const feedReloadCounter = ref(0)
   const lockFeedToRight = ref(true)
 
-  const tabs = ref<ReaderTab[]>([])
-  const activeTabKey = ref<string>('')
+  const restored = loadSavedTabs(restoreTabs.value)
+  const tabs = ref<ReaderTab[]>(restored.tabs)
+  const activeTabKey = ref<string>(restored.activeKey)
   const spaceLinks = ref<SpaceLinkItem[]>(loadCachedSpaceLinks())
 
   const cached = loadCachedProfile()
@@ -83,10 +142,10 @@ export const useAppStore = defineStore('app', () => {
     cookieCount: 0
   })
 
-  const appVersion = ref('0.1.0')
+  const appVersion = ref('1.0.3')
   const updateState = ref<UpdateState>({
     status: 'idle',
-    currentVersion: '0.1.0'
+    currentVersion: '1.0.3'
   })
 
   const activeTab = computed(() => tabs.value.find((t) => t.key === activeTabKey.value) || null)
@@ -105,6 +164,27 @@ export const useAppStore = defineStore('app', () => {
   )
   const totalSpaceCount = computed(() =>
     groupedSpaceItems.value.reduce((acc, g) => acc + g.items.length, 0)
+  )
+
+  // Persist open tabs cleanly whenever tabs change
+  watch(
+    [tabs, activeTabKey, restoreTabs],
+    () => {
+      try {
+        if (!restoreTabs.value) {
+          localStorage.removeItem(SAVED_TABS_KEY)
+          return
+        }
+        const serializable = tabs.value.filter((t) => !t.isLogin).slice(0, 12)
+        localStorage.setItem(
+          SAVED_TABS_KEY,
+          JSON.stringify({ tabs: serializable, activeKey: activeTabKey.value })
+        )
+      } catch {
+        // ignore
+      }
+    },
+    { deep: true }
   )
 
   function toggleRailCollapsed(): void {
@@ -148,7 +228,6 @@ export const useAppStore = defineStore('app', () => {
 
   function toggleTheme(): void {
     if (currentSkinDef.value.darkOnly) {
-      // Switch to native light when currently on a dark-only skin
       skin.value = 'native'
       localStorage.setItem(SKIN_STORAGE_KEY, 'native')
       setTheme('light')
@@ -167,7 +246,49 @@ export const useAppStore = defineStore('app', () => {
     applyThemeToDom()
   }
 
-  function openSettingsModal(tab: 'theme' | 'bosskey' | 'update' = 'theme'): void {
+  function setZoomFactor(val: number): void {
+    const clamped = Math.round(Math.min(1.5, Math.max(0.75, val)) * 100) / 100
+    zoomFactor.value = clamped
+    try {
+      localStorage.setItem(ZOOM_STORAGE_KEY, String(clamped))
+    } catch {
+      // ignore
+    }
+  }
+
+  function zoomIn(): void {
+    setZoomFactor(zoomFactor.value + 0.05)
+  }
+
+  function zoomOut(): void {
+    setZoomFactor(zoomFactor.value - 0.05)
+  }
+
+  function resetZoom(): void {
+    setZoomFactor(1)
+  }
+
+  function toggleRestoreTabs(): void {
+    restoreTabs.value = !restoreTabs.value
+    try {
+      localStorage.setItem(RESTORE_TABS_KEY, restoreTabs.value ? '1' : '0')
+    } catch {
+      // ignore
+    }
+  }
+
+  function focusSearchInput(): void {
+    searchFocusCounter.value += 1
+  }
+
+  function triggerSearch(query: string): void {
+    const clean = query.trim()
+    if (clean.length < 2) return
+    pendingSearchQuery.value = clean
+    searchTriggerCounter.value += 1
+  }
+
+  function openSettingsModal(tab: SettingsTabId = 'theme'): void {
     settingsModalTab.value = tab
     settingsModalOpen.value = true
   }
@@ -215,6 +336,13 @@ export const useAppStore = defineStore('app', () => {
       }
       activeTabKey.value = existing.key
     } else {
+      const MAX_OPEN_TABS = 12
+      if (tabs.value.length >= MAX_OPEN_TABS) {
+        const evictIdx = tabs.value.findIndex((t) => t.key !== activeTabKey.value && !t.isLogin)
+        if (evictIdx !== -1) {
+          tabs.value.splice(evictIdx, 1)
+        }
+      }
       const key = isLogin
         ? 'tab-login'
         : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
@@ -414,6 +542,22 @@ export const useAppStore = defineStore('app', () => {
     await window.shaobing?.triggerBossKey()
   }
 
+  async function updatePreferences(patch: Partial<AppPreferences>): Promise<void> {
+    if (!window.shaobing) return
+    if (typeof patch.disableHardwareAcceleration === 'boolean') {
+      compatModeChanged.value = true
+    }
+    preferences.value = await window.shaobing.setPreferences(patch)
+  }
+
+  async function relaunchApp(): Promise<void> {
+    await window.shaobing?.relaunchApp()
+  }
+
+  async function openLogDir(): Promise<void> {
+    await window.shaobing?.openLogDir()
+  }
+
   async function refreshAuthStatus(): Promise<void> {
     if (!window.shaobing) return
     const fresh = await window.shaobing.getAuthStatus()
@@ -465,6 +609,7 @@ export const useAppStore = defineStore('app', () => {
     alwaysOnTop.value = await window.shaobing.windowGetAlwaysOnTop()
     appVersion.value = await window.shaobing.getAppVersion()
     bossKey.value = await window.shaobing.getBossKeyConfig()
+    preferences.value = await window.shaobing.getPreferences()
     updateState.value = {
       status: 'idle',
       currentVersion: appVersion.value
@@ -476,6 +621,14 @@ export const useAppStore = defineStore('app', () => {
 
     window.shaobing.onOpenSettings((tab) => {
       openSettingsModal(tab)
+    })
+
+    window.shaobing.onOpenNotifications(() => {
+      openNotificationsInline()
+    })
+
+    window.shaobing.onTriggerSearch((query) => {
+      triggerSearch(query)
     })
 
     window.shaobing.onUpdateState((state) => {
@@ -499,6 +652,13 @@ export const useAppStore = defineStore('app', () => {
     settingsModalTab,
     spacePopoverOpen,
     bossKey,
+    preferences,
+    compatModeChanged,
+    zoomFactor,
+    restoreTabs,
+    pendingSearchQuery,
+    searchTriggerCounter,
+    searchFocusCounter,
     activeSection,
     activeBoardId,
     activeBoard,
@@ -520,6 +680,13 @@ export const useAppStore = defineStore('app', () => {
     setTheme,
     toggleTheme,
     setSkin,
+    setZoomFactor,
+    zoomIn,
+    zoomOut,
+    resetZoom,
+    toggleRestoreTabs,
+    focusSearchInput,
+    triggerSearch,
     openSettingsModal,
     toggleAlwaysOnTop,
     selectBoard,
@@ -546,6 +713,9 @@ export const useAppStore = defineStore('app', () => {
     closeAllTabs,
     saveBossKeyConfig,
     triggerBossKey,
+    updatePreferences,
+    relaunchApp,
+    openLogDir,
     refreshAuthStatus,
     checkForUpdates,
     downloadUpdate,

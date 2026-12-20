@@ -67,12 +67,16 @@ export class BossKeyManager {
 
   private ensureTray(): void {
     if (this.tray && !this.tray.isDestroyed()) return
-    this.tray = new Tray(this.resolveTrayIcon())
-    this.tray.setToolTip('烧饼社区')
-    this.tray.on('click', () => {
-      this.toggleVisibility()
-    })
-    this.updateTrayMenu()
+    try {
+      this.tray = new Tray(this.resolveTrayIcon())
+      this.tray.setToolTip('烧饼社区')
+      this.tray.on('click', () => {
+        this.toggleVisibility()
+      })
+      this.updateTrayMenu()
+    } catch {
+      this.tray = null
+    }
   }
 
   private updateTrayMenu(): void {
@@ -123,6 +127,18 @@ export class BossKeyManager {
     return { ...this.config }
   }
 
+  public hideToTray(muteAudio = false): void {
+    const win = this.windowManager.getWindow()
+    if (!win) return
+    if (muteAudio) {
+      win.webContents.setAudioMuted(true)
+    }
+    win.setSkipTaskbar(true)
+    win.hide()
+    this.hiddenByBossKey = true
+    this.updateTrayMenu()
+  }
+
   public toggleVisibility(): void {
     const win = this.windowManager.getWindow()
     if (!win) {
@@ -133,19 +149,10 @@ export class BossKeyManager {
     }
 
     if (win.isVisible() && !win.isMinimized()) {
-      win.webContents.setAudioMuted(true)
-      win.setSkipTaskbar(true)
-      win.hide()
-      this.hiddenByBossKey = true
+      this.hideToTray(true)
     } else {
-      win.setSkipTaskbar(false)
-      if (win.isMinimized()) win.restore()
-      win.show()
-      win.focus()
-      win.webContents.setAudioMuted(false)
-      this.hiddenByBossKey = false
+      this.showWindow()
     }
-    this.updateTrayMenu()
   }
 
   private unregisterCurrent(): void {

@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { RefreshCw, ArrowLeft, SlidersHorizontal, Link2 } from 'lucide-vue-next'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RefreshCw, ArrowLeft, SlidersHorizontal, Link2, Search, X } from 'lucide-vue-next'
 import { useAppStore, LINUXSB_HOME } from '../stores/appStore'
 import { FEED_SORT_TABS } from '../data/mockData'
 import { buildPurifyCss, buildPurifyScript } from '../utils/sitePurifier'
 
 const store = useAppStore()
 const feedWebviewRef = ref<any>(null)
+const searchInputRef = ref<HTMLInputElement | null>(null)
+const searchText = ref('')
+const searchHint = ref('')
 const isLoading = ref(true)
 const isMaskVisible = ref(true)
 const currentFeedUrl = ref(LINUXSB_HOME)
@@ -225,6 +228,11 @@ function handleDidNavigate(e: any): void {
 
 async function handleDomReady(): Promise<void> {
   insertedCssKey = ''
+  try {
+    feedWebviewRef.value?.setZoomFactor?.(store.zoomFactor)
+  } catch {
+    // ignore
+  }
   await applyPurifyAndHooks(false)
   hideMaskSoon()
   isLoading.value = false
@@ -260,10 +268,83 @@ function handleOpenKeywordFilter(): void {
   }
 }
 
+async function runSiteSearch(rawQuery: string): Promise<void> {
+  const q = rawQuery.trim()
+  if (q.length < 2) {
+    searchHint.value = '请输入至少 2 个字符'
+    window.setTimeout(() => {
+      searchHint.value = ''
+    }, 1800)
+    return
+  }
+  searchHint.value = ''
+  const wv = feedWebviewRef.value
+  if (!wv) return
+  showMask()
+  try {
+    const submitted = await wv.executeJavaScript(`
+      (function() {
+        const form = document.querySelector('form.meilisearch-search-top-form');
+        if (!form) return false;
+        const input = form.querySelector('input[name="q"]');
+        if (input) input.value = ${JSON.stringify(q)};
+        form.submit();
+        return true;
+      })();
+    `)
+    if (!submitted) {
+      wv.loadURL?.(`https://linux.sb/meilisearch_search?q=${encodeURIComponent(q)}`)
+    }
+  } catch {
+    wv.loadURL?.(`https://linux.sb/meilisearch_search?q=${encodeURIComponent(q)}`)
+  }
+}
+
+function handleSearchSubmit(): void {
+  void runSiteSearch(searchText.value)
+}
+
+function handleClearSearch(): void {
+  searchText.value = ''
+  searchHint.value = ''
+  store.selectBoard('all')
+}
+
 watch(
   [() => store.effectiveTheme, () => store.skin],
   () => {
     void applyPurifyAndHooks(true)
+  }
+)
+
+watch(
+  () => store.zoomFactor,
+  (z) => {
+    try {
+      feedWebviewRef.value?.setZoomFactor?.(z)
+    } catch {
+      // ignore
+    }
+  }
+)
+
+watch(
+  () => store.searchFocusCounter,
+  () => {
+    void nextTick(() => {
+      searchInputRef.value?.focus()
+      searchInputRef.value?.select()
+    })
+  }
+)
+
+watch(
+  () => store.searchTriggerCounter,
+  () => {
+    if (store.pendingSearchQuery) {
+      searchText.value = store.pendingSearchQuery
+      void runSiteSearch(store.pendingSearchQuery)
+    }
   }
 )
 
@@ -379,6 +460,40 @@ onUnmounted(() => {
         </button>
       </div>
     </header>
+
+    <!-- Row 1.5: Native In-App Search Bar (Ctrl+K) -->
+    <form class="px-2.5 pb-1.5" @submit.prevent="handleSearchSubmit">
+      <div
+        class="flex items-center gap-1.5 rounded-xl border border-lindo-border bg-lindo-rail/80 px-2.5 py-1.5 transition focus-within:border-lindo-accent/60"
+      >
+        <Search class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+        <input
+          ref="searchInputRef"
+          v-model="searchText"
+          type="text"
+          placeholder="站内搜索帖子 (Ctrl+K)..."
+          class="w-full bg-transparent text-xs text-zinc-900 outline-none placeholder:text-zinc-400 dark:text-zinc-100"
+        />
+        <button
+          v-if="searchText"
+          type="button"
+          class="rounded p-0.5 text-zinc-400 hover:bg-lindo-hover hover:text-zinc-200"
+          title="清空并返回全部"
+          @click="handleClearSearch"
+        >
+          <X class="h-3 w-3" />
+        </button>
+        <kbd
+          v-else
+          class="hidden shrink-0 rounded border border-lindo-border bg-lindo-card px-1.5 py-0.5 font-mono text-[9.5px] text-zinc-400 sm:inline-block"
+        >
+          Ctrl+K
+        </kbd>
+      </div>
+      <div v-if="searchHint" class="mt-1 px-1 text-[10.5px] text-amber-500">
+        {{ searchHint }}
+      </div>
+    </form>
 
     <!-- Row 2: Native EXE Sort Tabs -->
     <div
