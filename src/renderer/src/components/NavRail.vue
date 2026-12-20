@@ -16,6 +16,8 @@ import {
   Mail,
   Star,
   Sparkles,
+  Clock,
+  Radar,
   ChevronRight,
   Grid2x2,
   PenSquare,
@@ -230,6 +232,29 @@ function getBoardIcon(id: string) {
           <span v-if="!isCompact">推广领积分</span>
         </button>
 
+        <button
+          class="relative flex w-full items-center rounded-lg py-1.5 text-xs font-medium transition-colors"
+          :class="[
+            isCompact ? 'justify-center px-0' : 'justify-between px-2.5',
+            store.historyPopoverOpen
+              ? 'bg-lindo-accentSoft font-semibold text-lindo-accent'
+              : 'text-zinc-600 hover:bg-lindo-hover dark:text-zinc-400 dark:hover:text-zinc-100'
+          ]"
+          title="阅读历史（Ctrl+H）"
+          @click="store.toggleHistoryPopover()"
+        >
+          <span class="flex items-center gap-2">
+            <Clock class="h-3.5 w-3.5 shrink-0" />
+            <span v-if="!isCompact">阅读历史</span>
+          </span>
+          <span
+            v-if="!isCompact && store.readingHistory.length > 0"
+            class="rounded-full bg-zinc-500/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-zinc-400"
+          >
+            {{ store.readingHistory.length }}
+          </span>
+        </button>
+
         <!-- Scheme A Trigger: Floating Grouped Popover for All 19 Space Features -->
         <button
           class="mt-1 flex w-full items-center rounded-xl border py-1.5 text-xs font-semibold transition-colors"
@@ -290,11 +315,30 @@ function getBoardIcon(id: string) {
         </button>
 
         <button
+          class="relative flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-lindo-hover hover:text-lindo-accent dark:text-zinc-400"
+          :title="
+            store.radarConfig.enabled
+              ? `新帖雷达监控中 (${store.radarConfig.keywords.length} 个词)`
+              : '关键词新帖雷达 · 点击配置'
+          "
+          @click="store.openSettingsModal('radar')"
+        >
+          <Radar
+            class="h-3.5 w-3.5"
+            :class="{ 'text-emerald-400': store.radarConfig.enabled }"
+          />
+          <span
+            v-if="store.radarConfig.enabled"
+            class="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-400"
+          />
+        </button>
+
+        <button
           class="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-lindo-hover hover:text-lindo-accent dark:text-zinc-400"
           :title="
             store.bossKey.enabled
-              ? `老板键 (${store.bossKey.accelerator}) · 点击自定义`
-              : '老板键已关闭 · 点击设置'
+              ? `老板键 (${store.bossKey.accelerator}) · 摸鱼伪装设置`
+              : '老板键与摸鱼伪装 · 点击设置'
           "
           @click="store.openSettingsModal('bosskey')"
         >

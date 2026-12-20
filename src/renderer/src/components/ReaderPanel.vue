@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   X,
   Plus,
@@ -20,7 +20,14 @@ import {
   ArrowRightToLine,
   Trash2,
   XCircle,
-  Sparkles
+  Sparkles,
+  Pin,
+  PinOff,
+  Moon,
+  Search,
+  ChevronUp,
+  ChevronDown,
+  RotateCcw
 } from 'lucide-vue-next'
 import { useAppStore, LINUXSB_HOME } from '../stores/appStore'
 import { buildPurifyCss, buildPurifyScript } from '../utils/sitePurifier'
@@ -30,6 +37,13 @@ const store = useAppStore()
 const webviewMap = new Map<string, any>()
 const cssKeyMap = new Map<string, string>()
 const maskingTabs = reactive<Record<string, boolean>>({})
+
+// Ctrl+F Find-in-page state
+const findOpen = ref(false)
+const findQuery = ref('')
+const findActiveMatch = ref(0)
+const findTotalMatches = ref(0)
+const findInputRef = ref<HTMLInputElement | null>(null)
 
 interface TabContextMenuState {
   open: boolean
@@ -48,20 +62,114 @@ const copyToast = ref(false)
 
 const currentUrl = computed(() => store.activeTab?.url || LINUXSB_HOME)
 
+const contextTargetTab = computed(() =>
+  contextMenu.targetKey ? store.tabs.find((t) => t.key === contextMenu.targetKey) || null : null
+)
 const contextTargetIndex = computed(() => {
   if (!contextMenu.targetKey) return -1
   return store.tabs.findIndex((t) => t.key === contextMenu.targetKey)
 })
-const canCloseLeft = computed(() => contextTargetIndex.value > 0)
-const canCloseRight = computed(
-  () => contextTargetIndex.value !== -1 && contextTargetIndex.value < store.tabs.length - 1
+const canCloseLeft = computed(() => {
+  const idx = contextTargetIndex.value
+  return idx > 0 && store.tabs.slice(0, idx).some((t) => !t.pinned)
+})
+const canCloseRight = computed(() => {
+  const idx = contextTargetIndex.value
+  return idx !== -1 && store.tabs.slice(idx + 1).some((t) => !t.pinned)
+})
+const canCloseOthers = computed(() => {
+  const key = contextMenu.targetKey
+  return Boolean(key) && store.tabs.some((t) => t.key !== key && !t.pinned)
+})
+
+function openFindBar(): void {
+  if (!store.activeTab) return
+  findOpen.value = true
+  void nextTick(() => {
+    findInputRef.value?.focus()
+    findInputRef.value?.select()
+  })
+}
+
+function closeFindBar(): void {
+  findOpen.value = false
+  findActiveMatch.value = 0
+  findTotalMatches.value = 0
+  const wv = getActiveWebview()
+  try {
+    wv?.stopFindInPage?.('clearSelection')
+  } catch {
+    // ignore
+  }
+}
+
+function runFind(forward = true, findNext = false): void {
+  const wv = getActiveWebview()
+  const q = findQuery.value.trim()
+  if (!wv) return
+  if (!q) {
+    findActiveMatch.value = 0
+    findTotalMatches.value = 0
+    try {
+      wv.stopFindInPage?.('clearSelection')
+    } catch {
+      // ignore
+    }
+    return
+  }
+  try {
+    wv.findInPage?.(q, { forward, findNext })
+  } catch {
+    // ignore
+  }
+}
+
+function handleFindKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    closeFindBar()
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    runFind(!e.shiftKey, true)
+  }
+}
+
+watch(findQuery, () => {
+  if (!findOpen.value) return
+  runFind(true, false)
+})
+
+watch(
+  () => store.findInPageTriggerCounter,
+  () => {
+    openFindBar()
+  }
 )
-const canCloseOthers = computed(() => contextTargetIndex.value !== -1 && store.tabs.length > 1)
+
+watch(
+  () => store.activeTabKey,
+  (_next, prev) => {
+    if (prev && webviewMap.has(prev)) {
+      try {
+        webviewMap.get(prev)?.stopFindInPage?.('clearSelection')
+      } catch {
+        // ignore
+      }
+    }
+    if (findOpen.value) {
+      findActiveMatch.value = 0
+      findTotalMatches.value = 0
+      if (findQuery.value.trim()) {
+        void nextTick(() => runFind(true, false))
+      }
+    }
+  }
+)
 
 function openTabContextMenu(e: MouseEvent, key: string | null): void {
-  if (store.tabs.length === 0) return
-  const menuW = 176
-  const menuH = key ? 250 : 60
+  if (store.tabs.length === 0 && !store.canReopenClosedTab) return
+  const menuW = 196
+  const menuH = key ? 310 : 96
   const x = Math.min(e.clientX, window.innerWidth - menuW - 8)
   const y = Math.min(e.clientY, window.innerHeight - menuH - 8)
   contextMenu.x = Math.max(8, x)
@@ -79,8 +187,15 @@ function handleCtxReload(): void {
   const key = contextMenu.targetKey
   closeContextMenu()
   if (!key) return
+  store.activateTab(key)
   maskingTabs[key] = true
   webviewMap.get(key)?.reload?.()
+}
+
+function handleCtxTogglePin(): void {
+  const key = contextMenu.targetKey
+  closeContextMenu()
+  if (key) store.togglePinTab(key)
 }
 
 async function handleCtxCopyUrl(): Promise<void> {
@@ -103,7 +218,7 @@ async function handleCtxCopyUrl(): Promise<void> {
 function handleCtxCloseCurrent(): void {
   const key = contextMenu.targetKey
   closeContextMenu()
-  if (key) store.closeTab(key)
+  if (key) store.closeTab(key, true)
 }
 
 function handleCtxCloseLeft(): void {
@@ -129,9 +244,18 @@ function handleCtxCloseAll(): void {
   store.closeAllTabs()
 }
 
+function handleCtxReopenClosed(): void {
+  closeContextMenu()
+  store.reopenLastClosedTab()
+}
+
 function handleKeydown(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && contextMenu.open) {
-    closeContextMenu()
+  if (e.key === 'Escape') {
+    if (contextMenu.open) {
+      closeContextMenu()
+    } else if (findOpen.value) {
+      closeFindBar()
+    }
   }
 }
 
@@ -148,6 +272,31 @@ function getPaneModeForTab(key: string): 'reader' | 'promos' {
   return tab?.isPromos ? 'promos' : 'reader'
 }
 
+const ASSET_SCRAPE_SCRIPT = `
+  (function() {
+    try {
+      const p = location.pathname + location.search;
+      if (!/(\\/profile|\\/user\\/|points|shaobing|balance|activity)/i.test(p)) return;
+      const text = (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 4000);
+      const metrics = [];
+      const rules = [
+        { label: '积分', re: /(?:当前|我的|总)?积分[：:\\s]*([\\d,]+(?:\\.\\d+)?)/ },
+        { label: '烧饼', re: /(?:当前|我的)?烧饼(?:余额)?[：:\\s]*([\\d,]+(?:\\.\\d+)?)/ },
+        { label: '活跃度', re: /(?:社区)?活跃(?:度)?[：:\\s]*([A-Za-z0-9.,+%]+)/ }
+      ];
+      rules.forEach(({ label, re }) => {
+        const m = text.match(re);
+        if (m && m[1]) {
+          metrics.push({ label, value: m[1], url: location.href });
+        }
+      });
+      if (metrics.length > 0) {
+        console.info('__SHAOBING_ASSETS__:' + JSON.stringify(metrics));
+      }
+    } catch {}
+  })();
+`
+
 async function purifyWebview(key: string, el: any, replaceOldCss = false): Promise<void> {
   if (!el) return
   const paneMode = getPaneModeForTab(key)
@@ -162,6 +311,9 @@ async function purifyWebview(key: string, el: any, replaceOldCss = false): Promi
     const nextKey = await el.insertCSS(buildPurifyCss(paneMode, store.effectiveTheme, store.skin))
     if (nextKey) cssKeyMap.set(key, nextKey)
     await el.executeJavaScript(buildPurifyScript(paneMode, store.effectiveTheme, store.skin))
+    if (paneMode === 'reader') {
+      await el.executeJavaScript(ASSET_SCRAPE_SCRIPT)
+    }
   } catch {
     // ignore if webview not ready
   }
@@ -227,6 +379,26 @@ function bindWebviewRef(key: string, el: any): void {
     revealTabSoon(key)
   })
 
+  el.addEventListener('found-in-page', (e: any) => {
+    if (key !== store.activeTabKey || !e?.result) return
+    findActiveMatch.value = Number(e.result.activeMatchOrdinal || 0)
+    findTotalMatches.value = Number(e.result.matches || 0)
+  })
+
+  el.addEventListener('console-message', (e: any) => {
+    const msg = String(e.message || '')
+    if (msg.startsWith('__SHAOBING_ASSETS__:')) {
+      try {
+        const metrics = JSON.parse(msg.slice('__SHAOBING_ASSETS__:'.length))
+        if (Array.isArray(metrics)) {
+          store.updateUserAssets(metrics)
+        }
+      } catch {
+        // ignore
+      }
+    }
+  })
+
   el.addEventListener('page-title-updated', (e: any) => {
     const tab = store.tabs.find((t) => t.key === key)
     if (tab?.isPromos) return
@@ -251,7 +423,7 @@ function bindWebviewRef(key: string, el: any): void {
         if (!/^\/(login|signin|register|signup)/i.test(pathname)) {
           void store.refreshAuthStatus()
           store.triggerFeedReload()
-          store.closeTab(key)
+          store.closeTab(key, true)
         }
       }
     } catch {
@@ -305,7 +477,7 @@ function handleClose(): void {
     <header
       class="drag-region flex h-11 shrink-0 items-center justify-between border-b border-lindo-border bg-lindo-bg px-2.5"
     >
-      <!-- Multi Tabs (Right-click on any tab or empty tab area for batch close menu!) -->
+      <!-- Multi Tabs (Middle-click to close, Right-click for Pin & Batch Close) -->
       <div
         class="no-drag flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-2"
         @contextmenu.prevent="openTabContextMenu($event, null)"
@@ -313,23 +485,38 @@ function handleClose(): void {
         <button
           v-for="tab in store.tabs"
           :key="tab.key"
-          class="group flex max-w-[220px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition"
-          :class="
+          class="group flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition"
+          :class="[
+            tab.pinned ? 'max-w-[140px]' : 'max-w-[220px]',
             store.activeTabKey === tab.key
               ? 'border-lindo-border bg-lindo-card font-semibold text-zinc-900 dark:text-zinc-100'
-              : 'border-transparent text-zinc-500 hover:bg-lindo-hover dark:text-zinc-400'
+              : tab.sleeping
+                ? 'border-transparent text-zinc-400 opacity-65 hover:bg-lindo-hover hover:opacity-100'
+                : 'border-transparent text-zinc-500 hover:bg-lindo-hover dark:text-zinc-400'
+          ]"
+          :title="
+            tab.pinned
+              ? `${tab.title}（已固定 · 右键可取消固定）`
+              : tab.sleeping
+                ? `${tab.title}（已自动休眠释放内存 · 点击唤醒，中键关闭）`
+                : `${tab.title}（中键关闭 · 右键可固定或批量关闭）`
           "
-          title="右键可关闭左侧 / 右侧 / 全部标签"
-          @click="store.activeTabKey = tab.key"
+          @click="store.activateTab(tab.key)"
+          @auxclick.middle.prevent="store.closeTab(tab.key, false)"
           @contextmenu.prevent.stop="openTabContextMenu($event, tab.key)"
         >
-          <LogIn v-if="tab.isLogin" class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
+          <Pin v-if="tab.pinned" class="h-3 w-3 shrink-0 text-lindo-accent" />
+          <Moon v-else-if="tab.sleeping" class="h-3 w-3 shrink-0 text-zinc-400" />
+          <LogIn v-else-if="tab.isLogin" class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
           <Sparkles v-else-if="tab.isPromos" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
           <FileText v-else class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
+
           <span class="truncate">{{ tab.title }}</span>
+
           <span
+            v-if="!tab.pinned"
             class="ml-0.5 rounded p-0.5 text-zinc-400 opacity-70 hover:bg-lindo-hover hover:text-zinc-900 group-hover:opacity-100 dark:hover:text-zinc-100"
-            @click.stop="store.closeTab(tab.key)"
+            @click.stop="store.closeTab(tab.key, true)"
           >
             <X class="h-3 w-3" />
           </span>
@@ -363,6 +550,16 @@ function handleClose(): void {
         >
           <DownloadCloud class="h-3 w-3" />
           <span>{{ store.updateState.status === 'downloaded' ? '重启更新' : '新版本' }}</span>
+        </button>
+
+        <button
+          v-if="store.activeTab"
+          class="rounded-lg p-1.5 transition hover:bg-lindo-hover"
+          :class="findOpen ? 'bg-lindo-accentSoft text-lindo-accent' : 'text-zinc-500 dark:text-zinc-400'"
+          title="页内查找 (Ctrl+F)"
+          @click="findOpen ? closeFindBar() : openFindBar()"
+        >
+          <Search class="h-3.5 w-3.5" />
         </button>
 
         <button
@@ -427,6 +624,50 @@ function handleClose(): void {
         </button>
       </div>
     </header>
+
+    <!-- Floating Ctrl+F Find-in-Page Bar -->
+    <div
+      v-if="findOpen && store.activeTab"
+      class="absolute right-4 top-14 z-30 flex items-center gap-1.5 rounded-xl border border-lindo-border bg-lindo-card/95 px-2.5 py-1.5 text-xs text-zinc-900 shadow-2xl shadow-black/30 backdrop-blur-xl dark:text-zinc-100"
+    >
+      <Search class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
+      <input
+        ref="findInputRef"
+        v-model="findQuery"
+        type="text"
+        placeholder="页内查找关键词..."
+        class="w-40 bg-transparent text-xs outline-none placeholder:text-zinc-400"
+        @keydown="handleFindKeydown"
+      />
+      <span
+        v-if="findQuery.trim()"
+        class="min-w-[42px] text-center font-mono text-[11px] text-zinc-400"
+      >
+        {{ findTotalMatches > 0 ? `${findActiveMatch} / ${findTotalMatches}` : '0 / 0' }}
+      </span>
+      <div class="h-3.5 w-[1px] bg-lindo-border" />
+      <button
+        class="rounded-md p-1 text-zinc-400 transition hover:bg-lindo-hover hover:text-zinc-900 dark:hover:text-zinc-100"
+        title="上一个匹配 (Shift+Enter)"
+        @click="runFind(false, true)"
+      >
+        <ChevronUp class="h-3.5 w-3.5" />
+      </button>
+      <button
+        class="rounded-md p-1 text-zinc-400 transition hover:bg-lindo-hover hover:text-zinc-900 dark:hover:text-zinc-100"
+        title="下一个匹配 (Enter)"
+        @click="runFind(true, true)"
+      >
+        <ChevronDown class="h-3.5 w-3.5" />
+      </button>
+      <button
+        class="rounded-md p-1 text-zinc-400 transition hover:bg-lindo-hover hover:text-zinc-900 dark:hover:text-zinc-100"
+        title="关闭查找 (Esc)"
+        @click="closeFindBar"
+      >
+        <X class="h-3.5 w-3.5" />
+      </button>
+    </div>
 
     <!-- Sleek Welcome State -->
     <div
@@ -500,7 +741,7 @@ function handleClose(): void {
       </div>
     </div>
 
-    <!-- Multi-Tab Purified Live WebViews -->
+    <!-- Multi-Tab Purified Live WebViews (unmounts sleeping background tabs to save RAM) -->
     <div v-else class="relative flex-1 overflow-hidden bg-lindo-panel">
       <div
         v-for="tab in store.tabs"
@@ -509,12 +750,14 @@ function handleClose(): void {
         class="relative h-full w-full"
       >
         <webview
+          v-if="!tab.sleeping"
           :ref="(el: unknown) => bindWebviewRef(tab.key, el)"
           :src="tab.url"
           partition="persist:linuxsb"
           class="h-full w-full bg-lindo-panel"
         />
         <div
+          v-if="!tab.sleeping"
           class="pointer-events-none absolute inset-0 flex items-center justify-center bg-lindo-panel transition-opacity duration-150"
           :class="maskingTabs[tab.key] ? 'opacity-100' : 'opacity-0'"
         >
@@ -543,11 +786,21 @@ function handleClose(): void {
         @contextmenu.prevent="closeContextMenu"
       >
         <div
-          class="fixed z-50 w-44 rounded-xl border border-lindo-border bg-lindo-card/95 p-1 text-xs text-zinc-800 shadow-2xl shadow-black/40 backdrop-blur-xl dark:text-zinc-200"
+          class="fixed z-50 w-48 rounded-xl border border-lindo-border bg-lindo-card/95 p-1 text-xs text-zinc-800 shadow-2xl shadow-black/40 backdrop-blur-xl dark:text-zinc-200"
           :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
           @click.stop
         >
-          <template v-if="contextMenu.targetKey">
+          <template v-if="contextTargetTab">
+            <button
+              v-if="!contextTargetTab.isLogin"
+              class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-lindo-hover"
+              @click="handleCtxTogglePin"
+            >
+              <PinOff v-if="contextTargetTab.pinned" class="h-3.5 w-3.5 text-lindo-accent" />
+              <Pin v-else class="h-3.5 w-3.5 text-lindo-accent" />
+              <span>{{ contextTargetTab.pinned ? '取消固定标签' : '固定该标签（防误关）' }}</span>
+            </button>
+
             <button
               class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-lindo-hover"
               @click="handleCtxReload"
@@ -608,11 +861,21 @@ function handleClose(): void {
           </template>
 
           <button
+            v-if="store.canReopenClosedTab"
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-lindo-hover"
+            @click="handleCtxReopenClosed"
+          >
+            <RotateCcw class="h-3.5 w-3.5 text-lindo-accent" />
+            <span>恢复刚关闭的标签</span>
+          </button>
+
+          <button
+            v-if="store.tabs.length > 0"
             class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-rose-500 transition hover:bg-rose-500/15"
             @click="handleCtxCloseAll"
           >
             <Trash2 class="h-3.5 w-3.5" />
-            <span>关闭所有标签</span>
+            <span>关闭所有非固定标签</span>
           </button>
         </div>
       </div>

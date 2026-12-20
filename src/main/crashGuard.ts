@@ -12,7 +12,24 @@ const DEFAULT_RUNTIME: RuntimeConfig = {
   closeToTray: false,
   desktopNotifications: true,
   openAtLogin: false,
+  windowOpacity: 1,
+  disguiseEnabled: false,
+  disguiseTitle: '文档阅读器',
+  tabSleepEnabled: true,
+  tabSleepMinutes: 10,
   gpuCrashCount: 0
+}
+
+function clampOpacity(raw: unknown): number {
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return 1
+  return Math.round(Math.min(1, Math.max(0.45, n)) * 100) / 100
+}
+
+function clampSleepMinutes(raw: unknown): number {
+  const n = Math.round(Number(raw))
+  if (!Number.isFinite(n)) return 10
+  return Math.min(60, Math.max(3, n))
 }
 
 function getRuntimeConfigPath(): string {
@@ -59,6 +76,21 @@ export function loadRuntimeConfig(): RuntimeConfig {
             ? parsed.desktopNotifications
             : DEFAULT_RUNTIME.desktopNotifications,
         openAtLogin: Boolean(parsed.openAtLogin),
+        windowOpacity:
+          parsed.windowOpacity !== undefined ? clampOpacity(parsed.windowOpacity) : 1,
+        disguiseEnabled: Boolean(parsed.disguiseEnabled),
+        disguiseTitle:
+          typeof parsed.disguiseTitle === 'string' && parsed.disguiseTitle.trim()
+            ? parsed.disguiseTitle.trim().slice(0, 32)
+            : DEFAULT_RUNTIME.disguiseTitle,
+        tabSleepEnabled:
+          typeof parsed.tabSleepEnabled === 'boolean'
+            ? parsed.tabSleepEnabled
+            : DEFAULT_RUNTIME.tabSleepEnabled,
+        tabSleepMinutes:
+          parsed.tabSleepMinutes !== undefined
+            ? clampSleepMinutes(parsed.tabSleepMinutes)
+            : DEFAULT_RUNTIME.tabSleepMinutes,
         gpuCrashCount: Number(parsed.gpuCrashCount || 0)
       }
     }
@@ -69,9 +101,20 @@ export function loadRuntimeConfig(): RuntimeConfig {
 }
 
 export function saveRuntimeConfig(next: Partial<RuntimeConfig>): RuntimeConfig {
+  const prev = loadRuntimeConfig()
   const merged: RuntimeConfig = {
-    ...loadRuntimeConfig(),
-    ...next
+    ...prev,
+    ...next,
+    windowOpacity:
+      next.windowOpacity !== undefined ? clampOpacity(next.windowOpacity) : prev.windowOpacity,
+    disguiseTitle:
+      typeof next.disguiseTitle === 'string'
+        ? (next.disguiseTitle.trim().slice(0, 32) || DEFAULT_RUNTIME.disguiseTitle)
+        : prev.disguiseTitle,
+    tabSleepMinutes:
+      next.tabSleepMinutes !== undefined
+        ? clampSleepMinutes(next.tabSleepMinutes)
+        : prev.tabSleepMinutes
   }
   try {
     writeFileSync(getRuntimeConfigPath(), JSON.stringify(merged, null, 2), 'utf-8')
@@ -86,6 +129,11 @@ export function toPublicPreferences(cfg: RuntimeConfig): AppPreferences {
     disableHardwareAcceleration: cfg.disableHardwareAcceleration,
     closeToTray: cfg.closeToTray,
     desktopNotifications: cfg.desktopNotifications,
-    openAtLogin: cfg.openAtLogin
+    openAtLogin: cfg.openAtLogin,
+    windowOpacity: cfg.windowOpacity,
+    disguiseEnabled: cfg.disguiseEnabled,
+    disguiseTitle: cfg.disguiseTitle,
+    tabSleepEnabled: cfg.tabSleepEnabled,
+    tabSleepMinutes: cfg.tabSleepMinutes
   }
 }

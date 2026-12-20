@@ -16,7 +16,12 @@ import {
   Keyboard,
   EyeOff,
   Minus,
-  Plus
+  Plus,
+  Radar,
+  MoonStar,
+  Trash2,
+  ChevronRight,
+  Shield
 } from 'lucide-vue-next'
 import { useAppStore } from '../stores/appStore'
 import { PURESB_SKINS } from '../data/themes'
@@ -36,8 +41,79 @@ const renderedReleaseNotes = computed(() => {
 const isRecordingKey = ref(false)
 const bossKeyFeedback = ref('')
 const bossKeyFeedbackOk = ref(true)
+const newRadarKeyword = ref('')
+const disguiseDraft = ref('')
 
 const BOSS_KEY_PRESETS = ['Alt+Q', 'Ctrl+Shift+H', 'Alt+W', 'Ctrl+Alt+B', 'F9']
+const RADAR_PRESETS = ['随机红包', '抽奖中', '发卡中', '100%可用', 'Claude', 'VPS', 'Gemini']
+const RADAR_INTERVALS = [1, 2, 5, 10]
+const DISGUISE_PRESETS = ['系统设置', '文档阅读器', '工作笔记', '代码审查']
+const OPACITY_PRESETS = [0.6, 0.8, 0.9, 1]
+const SLEEP_MINUTE_OPTIONS = [5, 10, 20, 30]
+
+function formatRelativeTime(ts: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diffSec < 60) return '刚刚'
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`
+  return `${Math.floor(diffSec / 86400)} 天前`
+}
+
+async function handleToggleRadar(): Promise<void> {
+  await store.saveRadarConfig({
+    ...store.radarConfig,
+    enabled: !store.radarConfig.enabled
+  })
+}
+
+async function handleRadarIntervalChange(mins: number): Promise<void> {
+  await store.saveRadarConfig({
+    ...store.radarConfig,
+    intervalMinutes: mins
+  })
+}
+
+async function handleAddRadarKeyword(raw?: string): Promise<void> {
+  const kw = (raw ?? newRadarKeyword.value).trim()
+  if (!kw) return
+  if (store.radarConfig.keywords.some((k) => k.toLowerCase() === kw.toLowerCase())) {
+    if (!raw) newRadarKeyword.value = ''
+    return
+  }
+  await store.saveRadarConfig({
+    ...store.radarConfig,
+    keywords: [...store.radarConfig.keywords, kw]
+  })
+  if (!raw) newRadarKeyword.value = ''
+}
+
+async function handleRemoveRadarKeyword(kw: string): Promise<void> {
+  await store.saveRadarConfig({
+    ...store.radarConfig,
+    keywords: store.radarConfig.keywords.filter((k) => k !== kw)
+  })
+}
+
+function handleOpenRadarHit(title: string, url: string): void {
+  store.openUrlInReader(title, url)
+  closeModal()
+}
+
+function handleOpacityInput(e: Event): void {
+  const val = Number((e.target as HTMLInputElement).value)
+  if (Number.isFinite(val)) {
+    void store.updatePreferences({ windowOpacity: val })
+  }
+}
+
+async function handleSaveDisguiseTitle(title?: string): Promise<void> {
+  const next = (title ?? disguiseDraft.value).trim() || '文档阅读器'
+  disguiseDraft.value = next
+  await store.updatePreferences({
+    disguiseEnabled: true,
+    disguiseTitle: next
+  })
+}
 
 function closeModal(): void {
   stopRecording()
@@ -157,7 +233,9 @@ async function handleTestHide(): Promise<void> {
 watch(
   () => store.settingsModalOpen,
   (open) => {
-    if (!open) {
+    if (open) {
+      disguiseDraft.value = store.preferences.disguiseTitle || '文档阅读器'
+    } else {
       stopRecording()
       bossKeyFeedback.value = ''
     }
@@ -177,7 +255,7 @@ onUnmounted(() => {
       @click.self="closeModal"
     >
       <div
-        class="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-lindo-border bg-lindo-card text-zinc-900 shadow-2xl dark:text-zinc-100"
+        class="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-lindo-border bg-lindo-card text-zinc-900 shadow-2xl dark:text-zinc-100"
       >
         <!-- Header -->
         <div class="flex shrink-0 items-center justify-between border-b border-lindo-border px-5 py-3.5">
@@ -185,7 +263,7 @@ onUnmounted(() => {
             <img :src="logoPng" alt="烧饼社区" class="h-7 w-7 rounded-lg shadow-sm" />
             <div>
               <h2 class="text-sm font-bold leading-tight">烧饼社区 · 设置与外观</h2>
-              <p class="text-[11px] text-zinc-400">PureSB 主题 · 常规体验 · 老板键 · 自动更新</p>
+              <p class="text-[11px] text-zinc-400">PureSB 主题 · 常规体验 · 新帖雷达 · 老板键 2.0 · 自动更新</p>
             </div>
           </div>
           <button
@@ -227,6 +305,20 @@ onUnmounted(() => {
           <button
             class="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
             :class="
+              store.settingsModalTab === 'radar'
+                ? 'bg-lindo-accentSoft text-lindo-accent'
+                : 'text-zinc-500 hover:bg-lindo-hover dark:text-zinc-400'
+            "
+            @click="store.settingsModalTab = 'radar'"
+          >
+            <Radar class="h-3.5 w-3.5" />
+            <span>新帖雷达</span>
+            <span v-if="store.radarConfig.enabled" class="h-2 w-2 rounded-full bg-emerald-400" />
+          </button>
+
+          <button
+            class="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition"
+            :class="
               store.settingsModalTab === 'bosskey'
                 ? 'bg-lindo-accentSoft text-lindo-accent'
                 : 'text-zinc-500 hover:bg-lindo-hover dark:text-zinc-400'
@@ -234,7 +326,7 @@ onUnmounted(() => {
             @click="store.settingsModalTab = 'bosskey'"
           >
             <Keyboard class="h-3.5 w-3.5" />
-            <span>老板键</span>
+            <span>摸鱼 / 老板键</span>
           </button>
 
           <button
@@ -459,6 +551,51 @@ onUnmounted(() => {
               </button>
             </div>
 
+            <!-- Background Tab Auto-Sleep (RAM Saver) -->
+            <div class="space-y-2.5 rounded-xl border border-lindo-border bg-lindo-rail/50 p-3.5">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-1.5 font-semibold">
+                    <MoonStar class="h-3.5 w-3.5 text-lindo-accent" />
+                    <span>后台标签自动休眠（省内存）</span>
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-zinc-400">
+                    长时间未切回的非固定标签将自动卸载渲染进程释放内存，点回去瞬间唤醒
+                  </div>
+                </div>
+                <button
+                  class="relative h-6 w-11 shrink-0 rounded-full transition-colors"
+                  :class="store.preferences.tabSleepEnabled ? 'bg-lindo-accent' : 'bg-zinc-500/40'"
+                  @click="
+                    store.updatePreferences({
+                      tabSleepEnabled: !store.preferences.tabSleepEnabled
+                    })
+                  "
+                >
+                  <span
+                    class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform"
+                    :class="store.preferences.tabSleepEnabled ? 'left-[22px]' : 'left-0.5'"
+                  />
+                </button>
+              </div>
+              <div v-if="store.preferences.tabSleepEnabled" class="flex items-center gap-1.5 pt-0.5">
+                <span class="text-[11px] text-zinc-400">闲置休眠时长：</span>
+                <button
+                  v-for="mins in SLEEP_MINUTE_OPTIONS"
+                  :key="mins"
+                  class="rounded-lg border px-2 py-0.5 text-[11px] font-medium transition"
+                  :class="
+                    store.preferences.tabSleepMinutes === mins
+                      ? 'border-lindo-accent bg-lindo-accentSoft text-lindo-accent'
+                      : 'border-lindo-border bg-lindo-card text-zinc-500 hover:border-lindo-accent/40'
+                  "
+                  @click="store.updatePreferences({ tabSleepMinutes: mins })"
+                >
+                  {{ mins }} 分钟
+                </button>
+              </div>
+            </div>
+
             <!-- GPU Compatibility Mode & Crash Logs -->
             <div class="space-y-2.5 rounded-xl border border-lindo-border bg-lindo-rail/50 p-3.5">
               <div class="flex items-center justify-between gap-3">
@@ -507,7 +644,167 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Tab 3: Customizable Global Boss Key -->
+          <!-- Tab 3: Keyword New-Topic Radar -->
+          <div v-else-if="store.settingsModalTab === 'radar'" class="space-y-4 p-5 text-xs">
+            <div
+              class="flex items-center justify-between gap-3 rounded-xl border border-lindo-border bg-lindo-rail/60 p-3.5"
+            >
+              <div>
+                <div class="flex items-center gap-1.5 font-bold">
+                  <Radar class="h-3.5 w-3.5 text-lindo-accent" />
+                  <span>启用关键词新帖雷达</span>
+                </div>
+                <div class="mt-0.5 text-[11px] text-zinc-400">
+                  后台定时静默扫描最新帖子，命中关键词后弹出 Windows 系统通知，点击直达右屏
+                </div>
+              </div>
+              <button
+                class="relative h-6 w-11 shrink-0 rounded-full transition-colors"
+                :class="store.radarConfig.enabled ? 'bg-lindo-accent' : 'bg-zinc-500/40'"
+                @click="handleToggleRadar"
+              >
+                <span
+                  class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform"
+                  :class="store.radarConfig.enabled ? 'left-[22px]' : 'left-0.5'"
+                />
+              </button>
+            </div>
+
+            <!-- Scan Interval & Manual Scan -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold">扫描频率：</span>
+                <button
+                  v-for="mins in RADAR_INTERVALS"
+                  :key="mins"
+                  class="rounded-lg border px-2.5 py-1 text-[11px] font-medium transition"
+                  :class="
+                    store.radarConfig.intervalMinutes === mins
+                      ? 'border-lindo-accent bg-lindo-accentSoft text-lindo-accent'
+                      : 'border-lindo-border bg-lindo-rail/60 text-zinc-500 hover:border-lindo-accent/40'
+                  "
+                  @click="handleRadarIntervalChange(mins)"
+                >
+                  每 {{ mins }} 分钟
+                </button>
+              </div>
+              <button
+                class="flex items-center gap-1.5 rounded-xl bg-lindo-accent px-3 py-1.5 text-[11px] font-bold text-lindo-accentFg transition hover:opacity-90 disabled:opacity-50"
+                :disabled="store.radarScanning || store.radarConfig.keywords.length === 0"
+                @click="store.scanRadarNow()"
+              >
+                <RefreshCw class="h-3 w-3" :class="{ 'animate-spin': store.radarScanning }" />
+                <span>{{ store.radarScanning ? '扫描中...' : '立即扫描' }}</span>
+              </button>
+            </div>
+
+            <!-- Keyword Chips + Input -->
+            <div class="space-y-2 rounded-xl border border-lindo-border bg-lindo-rail/40 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">监控关键词（{{ store.radarConfig.keywords.length }}）</span>
+                <span class="text-[11px] text-zinc-400">不区分大小写，支持标题与标签词</span>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="kw in store.radarConfig.keywords"
+                  :key="kw"
+                  class="inline-flex items-center gap-1 rounded-full border border-lindo-accent/30 bg-lindo-accentSoft px-2.5 py-1 text-[11px] font-semibold text-lindo-accent"
+                >
+                  <span>{{ kw }}</span>
+                  <button
+                    class="rounded-full p-0.5 hover:bg-lindo-accent/20"
+                    @click="handleRemoveRadarKeyword(kw)"
+                  >
+                    <X class="h-2.5 w-2.5" />
+                  </button>
+                </span>
+                <span
+                  v-if="store.radarConfig.keywords.length === 0"
+                  class="text-[11px] text-zinc-400"
+                >
+                  暂无监控词，请在下方添加
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <input
+                  v-model="newRadarKeyword"
+                  type="text"
+                  placeholder="输入关键词回车添加（如 随机红包、Claude）..."
+                  class="flex-1 rounded-xl border border-lindo-border bg-lindo-bg px-3 py-1.5 text-xs outline-none focus:border-lindo-accent"
+                  @keydown.enter.prevent="handleAddRadarKeyword()"
+                />
+                <button
+                  class="rounded-xl bg-lindo-accent px-3 py-1.5 text-xs font-bold text-lindo-accentFg transition hover:opacity-90"
+                  @click="handleAddRadarKeyword()"
+                >
+                  + 添加
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span class="text-[10.5px] text-zinc-400">快捷推荐：</span>
+                <button
+                  v-for="preset in RADAR_PRESETS"
+                  :key="preset"
+                  class="rounded-md border border-lindo-border bg-lindo-card px-2 py-0.5 text-[10.5px] text-zinc-500 transition hover:border-lindo-accent/50 hover:text-lindo-accent dark:text-zinc-400"
+                  @click="handleAddRadarKeyword(preset)"
+                >
+                  + {{ preset }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Recent Radar Hits -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">最近命中记录（{{ store.radarHits.length }}）</span>
+                <button
+                  v-if="store.radarHits.length > 0"
+                  class="flex items-center gap-1 text-[11px] text-rose-400 hover:underline"
+                  @click="store.clearRadarHits()"
+                >
+                  <Trash2 class="h-3 w-3" />
+                  <span>清空</span>
+                </button>
+              </div>
+
+              <div
+                v-if="store.radarHits.length === 0"
+                class="rounded-xl border border-dashed border-lindo-border py-6 text-center text-[11px] text-zinc-400"
+              >
+                暂无命中记录，开启监控或点击「立即扫描」即可检测最新福利帖
+              </div>
+
+              <div v-else class="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                <button
+                  v-for="hit in store.radarHits"
+                  :key="hit.id"
+                  class="group flex w-full items-center justify-between gap-2 rounded-xl border border-lindo-border bg-lindo-rail/50 px-3 py-2 text-left transition hover:border-lindo-accent/50 hover:bg-lindo-hover"
+                  @click="handleOpenRadarHit(hit.title, hit.topicUrl)"
+                >
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                      <span class="rounded bg-lindo-accentSoft px-1.5 py-0.5 text-[10px] font-bold text-lindo-accent">
+                        {{ hit.keyword }}
+                      </span>
+                      <span class="text-[10px] text-zinc-400">
+                        {{ formatRelativeTime(hit.matchedAt) }}
+                      </span>
+                    </div>
+                    <div class="mt-1 truncate text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                      {{ hit.title }}
+                    </div>
+                  </div>
+                  <ChevronRight class="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover:text-lindo-accent" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Customizable Global Boss Key & Stealth 2.0 -->
           <div v-else-if="store.settingsModalTab === 'bosskey'" class="space-y-4 p-5">
             <div
               class="flex items-center justify-between rounded-xl border border-lindo-border bg-lindo-rail/60 p-3.5"
@@ -597,6 +894,111 @@ onUnmounted(() => {
                   @click="handleSelectPreset(preset)"
                 >
                   {{ preset }}
+                </button>
+              </div>
+            </div>
+
+            <div class="h-[1px] bg-lindo-border" />
+
+            <!-- Stealth 2.0: Window Opacity Slider -->
+            <div class="space-y-2.5 rounded-xl border border-lindo-border bg-lindo-rail/50 p-3.5 text-xs">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="font-bold">窗口透明度调节（半透明摸鱼）</div>
+                  <div class="mt-0.5 text-[11px] text-zinc-400">
+                    支持 45%–100% 实时调节，叠放在文档或 IDE 上方更隐蔽
+                  </div>
+                </div>
+                <span class="rounded-lg bg-lindo-accentSoft px-2 py-0.5 font-mono text-xs font-bold text-lindo-accent">
+                  {{ Math.round((store.preferences.windowOpacity ?? 1) * 100) }}%
+                </span>
+              </div>
+
+              <input
+                type="range"
+                min="0.45"
+                max="1"
+                step="0.01"
+                :value="store.preferences.windowOpacity ?? 1"
+                class="h-1.5 w-full cursor-pointer accent-[var(--shell-accent)]"
+                @input="handleOpacityInput"
+              />
+
+              <div class="flex items-center gap-1.5">
+                <button
+                  v-for="op in OPACITY_PRESETS"
+                  :key="op"
+                  class="rounded-lg border px-2.5 py-1 font-mono text-[11px] font-medium transition"
+                  :class="
+                    Math.abs((store.preferences.windowOpacity ?? 1) - op) < 0.02
+                      ? 'border-lindo-accent bg-lindo-accentSoft text-lindo-accent'
+                      : 'border-lindo-border bg-lindo-card text-zinc-500 hover:border-lindo-accent/40'
+                  "
+                  @click="store.updatePreferences({ windowOpacity: op })"
+                >
+                  {{ Math.round(op * 100) }}%
+                </button>
+              </div>
+            </div>
+
+            <!-- Stealth 2.0: Taskbar & Tray Title Disguise -->
+            <div class="space-y-2.5 rounded-xl border border-lindo-border bg-lindo-rail/50 p-3.5 text-xs">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-1.5 font-bold">
+                    <Shield class="h-3.5 w-3.5 text-lindo-accent" />
+                    <span>任务栏与托盘名称伪装</span>
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-zinc-400">
+                    开启后将窗口标题、系统托盘提示和通知来源伪装为普通办公软件名
+                  </div>
+                </div>
+                <button
+                  class="relative h-6 w-11 shrink-0 rounded-full transition-colors"
+                  :class="store.preferences.disguiseEnabled ? 'bg-lindo-accent' : 'bg-zinc-500/40'"
+                  @click="
+                    store.updatePreferences({
+                      disguiseEnabled: !store.preferences.disguiseEnabled
+                    })
+                  "
+                >
+                  <span
+                    class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform"
+                    :class="store.preferences.disguiseEnabled ? 'left-[22px]' : 'left-0.5'"
+                  />
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <input
+                  v-model="disguiseDraft"
+                  type="text"
+                  maxlength="32"
+                  placeholder="输入伪装标题（如 文档阅读器）..."
+                  class="flex-1 rounded-xl border border-lindo-border bg-lindo-bg px-3 py-1.5 text-xs outline-none focus:border-lindo-accent"
+                  @keydown.enter.prevent="handleSaveDisguiseTitle()"
+                />
+                <button
+                  class="rounded-xl bg-lindo-accent px-3 py-1.5 text-xs font-bold text-lindo-accentFg transition hover:opacity-90"
+                  @click="handleSaveDisguiseTitle()"
+                >
+                  应用
+                </button>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="name in DISGUISE_PRESETS"
+                  :key="name"
+                  class="rounded-lg border px-2.5 py-1 text-[11px] font-medium transition"
+                  :class="
+                    store.preferences.disguiseEnabled && store.preferences.disguiseTitle === name
+                      ? 'border-lindo-accent bg-lindo-accentSoft text-lindo-accent'
+                      : 'border-lindo-border bg-lindo-card text-zinc-500 hover:border-lindo-accent/40'
+                  "
+                  @click="handleSaveDisguiseTitle(name)"
+                >
+                  {{ name }}
                 </button>
               </div>
             </div>

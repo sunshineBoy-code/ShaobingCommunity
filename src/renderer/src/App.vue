@@ -6,6 +6,8 @@ import FeedPanel from './components/FeedPanel.vue'
 import ReaderPanel from './components/ReaderPanel.vue'
 import ThemeUpdateModal from './components/ThemeUpdateModal.vue'
 import MySpacePopover from './components/MySpacePopover.vue'
+import HistoryPopover from './components/HistoryPopover.vue'
+import DownloadToast from './components/DownloadToast.vue'
 
 const FEED_WIDTH_KEY = 'shaobing:feed_width'
 const DEFAULT_FEED_WIDTH = 430
@@ -153,14 +155,57 @@ function handleWindowResize(): void {
   }
 }
 
+function handleShortcutAction(action: string): void {
+  switch (action) {
+    case 'find-in-page':
+      store.triggerFindInPage()
+      break
+    case 'focus-search':
+      store.focusSearchInput()
+      break
+    case 'close-tab':
+      if (store.activeTabKey) store.closeTab(store.activeTabKey, false)
+      break
+    case 'reopen-tab':
+      store.reopenLastClosedTab()
+      break
+    case 'toggle-history':
+      store.toggleHistoryPopover()
+      break
+    case 'next-tab':
+      store.switchTabByOffset(1)
+      break
+    case 'prev-tab':
+      store.switchTabByOffset(-1)
+      break
+  }
+}
+
 function handleGlobalKeydown(e: KeyboardEvent): void {
   const mod = e.ctrlKey || e.metaKey
-  if (!mod) return
+  if (!mod || e.altKey) return
 
   const key = e.key.toLowerCase()
-  if (key === 'k') {
+  if (key === 'k' && !e.shiftKey) {
     e.preventDefault()
     store.focusSearchInput()
+  } else if (key === 'f' && !e.shiftKey) {
+    e.preventDefault()
+    store.triggerFindInPage()
+  } else if (key === 'w' && !e.shiftKey) {
+    if (store.activeTabKey) {
+      e.preventDefault()
+      store.closeTab(store.activeTabKey, false)
+    }
+  } else if (key === 't' && e.shiftKey) {
+    e.preventDefault()
+    store.reopenLastClosedTab()
+  } else if (key === 'h' && !e.shiftKey) {
+    e.preventDefault()
+    store.toggleHistoryPopover()
+  } else if (key === 'tab') {
+    e.preventDefault()
+    store.switchTabByOffset(e.shiftKey ? -1 : 1)
   } else if (e.key === '=' || e.key === '+') {
     e.preventDefault()
     store.zoomIn()
@@ -183,17 +228,21 @@ function handleGlobalWheel(e: WheelEvent): void {
   }
 }
 
+let offShortcut: (() => void) | null = null
+
 onMounted(() => {
   void store.init()
   window.addEventListener('keydown', handleGlobalKeydown)
   window.addEventListener('wheel', handleGlobalWheel, { passive: false })
   window.addEventListener('resize', handleWindowResize)
+  offShortcut = window.shaobing?.onShortcut(handleShortcutAction) || null
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
   window.removeEventListener('wheel', handleGlobalWheel)
   window.removeEventListener('resize', handleWindowResize)
+  offShortcut?.()
   finishResize()
 })
 </script>
@@ -247,7 +296,13 @@ onUnmounted(() => {
     <!-- Scheme A Floating My Space Popover -->
     <MySpacePopover />
 
-    <!-- PureSB Theme Switcher, General Settings, Boss Key & Auto-Update Modal -->
+    <!-- Reading History Floating Popover -->
+    <HistoryPopover />
+
+    <!-- Bottom-Right Download Progress & Completion Toasts -->
+    <DownloadToast />
+
+    <!-- PureSB Theme Switcher, General Settings, Radar, Boss Key & Auto-Update Modal -->
     <ThemeUpdateModal />
   </main>
 </template>

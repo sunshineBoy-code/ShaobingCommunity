@@ -177,6 +177,23 @@ export class MainWindowManager {
     return win
   }
 
+  public applyStealthAppearance(
+    opacity: number,
+    disguiseEnabled: boolean,
+    disguiseTitle: string
+  ): void {
+    const win = this.getWindow()
+    if (!win) return
+    const clampedOpacity = Math.min(1, Math.max(0.45, Number(opacity) || 1))
+    try {
+      win.setOpacity(clampedOpacity)
+    } catch {
+      // ignore if platform does not support setOpacity
+    }
+    const nextTitle = disguiseEnabled && disguiseTitle.trim() ? disguiseTitle.trim() : '烧饼社区'
+    win.setTitle(nextTitle)
+  }
+
   public sendToRenderer(channel: string, payload: unknown): void {
     const win = this.getWindow()
     if (win) {
