@@ -5,13 +5,18 @@ import type {
   AuthStatus,
   BossKeyConfig,
   BossKeyResult,
+  DownloadToastItem,
   NavSection,
   PureSkinId,
+  RadarConfig,
+  RadarHit,
   ReaderTab,
+  ReadingHistoryItem,
   SettingsTabId,
   SpaceLinkItem,
   ThemeMode,
-  UpdateState
+  UpdateState,
+  UserAssetMetric
 } from '../../../shared/types'
 import { FEED_SORT_TABS, FORUM_BOARDS } from '../data/mockData'
 import { getSkinDefinition, getSkinPalette } from '../data/themes'
@@ -21,6 +26,8 @@ const THEME_STORAGE_KEY = 'shaobing:theme'
 const SKIN_STORAGE_KEY = 'shaobing:skin'
 const PROFILE_STORAGE_KEY = 'shaobing:profile_cache'
 const SPACE_LINKS_KEY = 'shaobing:space_links_cache'
+const USER_ASSETS_KEY = 'shaobing:user_assets_cache'
+const READING_HISTORY_KEY = 'shaobing:reading_history'
 const RAIL_COLLAPSED_KEY = 'shaobing:rail_collapsed'
 const ZOOM_STORAGE_KEY = 'shaobing:zoom_factor'
 const RESTORE_TABS_KEY = 'shaobing:restore_tabs'
@@ -56,6 +63,24 @@ function loadCachedSpaceLinks(): SpaceLinkItem[] {
   }
 }
 
+function loadCachedAssets(): UserAssetMetric[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(USER_ASSETS_KEY) || '[]')
+    return Array.isArray(parsed) ? (parsed as UserAssetMetric[]) : []
+  } catch {
+    return []
+  }
+}
+
+function loadReadingHistory(): ReadingHistoryItem[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(READING_HISTORY_KEY) || '[]')
+    return Array.isArray(parsed) ? (parsed as ReadingHistoryItem[]).slice(0, 100) : []
+  } catch {
+    return []
+  }
+}
+
 function loadZoomFactor(): number {
   try {
     const val = Number(localStorage.getItem(ZOOM_STORAGE_KEY))
@@ -80,11 +105,20 @@ function loadSavedTabs(shouldRestore: boolean): { tabs: ReaderTab[]; activeKey: 
       tabs?: ReaderTab[]
       activeKey?: string
     }
+    const now = Date.now()
     const list = Array.isArray(raw.tabs)
       ? raw.tabs
           .filter((t) => t && t.key && t.url && !t.isLogin)
           .slice(0, 12)
+          .map((t) => ({
+            ...t,
+            pinned: Boolean(t.pinned),
+            sleeping: false,
+            lastActiveAt: now
+          }))
       : []
+    // Ensure pinned tabs stay ordered at the front
+    list.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
     const activeKey =
       raw.activeKey && list.some((t) => t.key === raw.activeKey)
         ? raw.activeKey
@@ -103,21 +137,37 @@ export const useAppStore = defineStore('app', () => {
   const settingsModalOpen = ref(false)
   const settingsModalTab = ref<SettingsTabId>('theme')
   const spacePopoverOpen = ref(false)
+  const historyPopoverOpen = ref(false)
   const bossKey = ref<BossKeyConfig>({ enabled: true, accelerator: 'Alt+Q' })
 
   const preferences = ref<AppPreferences>({
     disableHardwareAcceleration: false,
     closeToTray: false,
     desktopNotifications: true,
-    openAtLogin: false
+    openAtLogin: false,
+    windowOpacity: 1,
+    disguiseEnabled: false,
+    disguiseTitle: '文档阅读器',
+    tabSleepEnabled: true,
+    tabSleepMinutes: 10
   })
   const compatModeChanged = ref(false)
+
+  const radarConfig = ref<RadarConfig>({
+    enabled: false,
+    intervalMinutes: 2,
+    keywords: ['随机红包', '抽奖中', 'Claude', 'VPS', '100%可用']
+  })
+  const radarHits = ref<RadarHit[]>([])
+  const radarScanning = ref(false)
+  const downloads = ref<DownloadToastItem[]>([])
 
   const zoomFactor = ref<number>(loadZoomFactor())
   const restoreTabs = ref<boolean>(loadRestoreTabsFlag())
   const pendingSearchQuery = ref('')
   const searchTriggerCounter = ref(0)
   const searchFocusCounter = ref(0)
+  const findInPageTriggerCounter = ref(0)
 
   const activeSection = ref<NavSection>('board')
   const activeBoardId = ref<string>('all')
@@ -129,7 +179,10 @@ export const useAppStore = defineStore('app', () => {
   const restored = loadSavedTabs(restoreTabs.value)
   const tabs = ref<ReaderTab[]>(restored.tabs)
   const activeTabKey = ref<string>(restored.activeKey)
+  const recentlyClosedTabs = ref<Array<Pick<ReaderTab, 'title' | 'url' | 'isPromos'>>>([])
   const spaceLinks = ref<SpaceLinkItem[]>(loadCachedSpaceLinks())
+  const userAssets = ref<UserAssetMetric[]>(loadCachedAssets())
+  const readingHistory = ref<ReadingHistoryItem[]>(loadReadingHistory())
 
   const cached = loadCachedProfile()
   const authStatus = ref<AuthStatus>({
@@ -142,10 +195,10 @@ export const useAppStore = defineStore('app', () => {
     cookieCount: 0
   })
 
-  const appVersion = ref('1.0.3')
+  const appVersion = ref('1.0.6')
   const updateState = ref<UpdateState>({
     status: 'idle',
-    currentVersion: '1.0.3'
+    currentVersion: '1.0.6'
   })
 
   const activeTab = computed(() => tabs.value.find((t) => t.key === activeTabKey.value) || null)
@@ -165,6 +218,7 @@ export const useAppStore = defineStore('app', () => {
   const totalSpaceCount = computed(() =>
     groupedSpaceItems.value.reduce((acc, g) => acc + g.items.length, 0)
   )
+  const canReopenClosedTab = computed(() => recentlyClosedTabs.value.length > 0)
 
   // Persist open tabs cleanly whenever tabs change
   watch(
@@ -175,7 +229,16 @@ export const useAppStore = defineStore('app', () => {
           localStorage.removeItem(SAVED_TABS_KEY)
           return
         }
-        const serializable = tabs.value.filter((t) => !t.isLogin).slice(0, 12)
+        const serializable = tabs.value
+          .filter((t) => !t.isLogin)
+          .slice(0, 12)
+          .map((t) => ({
+            key: t.key,
+            title: t.title,
+            url: t.url,
+            isPromos: t.isPromos,
+            pinned: t.pinned
+          }))
         localStorage.setItem(
           SAVED_TABS_KEY,
           JSON.stringify({ tabs: serializable, activeKey: activeTabKey.value })
@@ -186,6 +249,13 @@ export const useAppStore = defineStore('app', () => {
     },
     { deep: true }
   )
+
+  function syncDocumentTitle(): void {
+    document.title =
+      preferences.value.disguiseEnabled && preferences.value.disguiseTitle
+        ? preferences.value.disguiseTitle
+        : '烧饼社区'
+  }
 
   function toggleRailCollapsed(): void {
     railCollapsed.value = !railCollapsed.value
@@ -288,7 +358,14 @@ export const useAppStore = defineStore('app', () => {
     searchTriggerCounter.value += 1
   }
 
+  function triggerFindInPage(): void {
+    if (!activeTab.value) return
+    findInPageTriggerCounter.value += 1
+  }
+
   function openSettingsModal(tab: SettingsTabId = 'theme'): void {
+    spacePopoverOpen.value = false
+    historyPopoverOpen.value = false
     settingsModalTab.value = tab
     settingsModalOpen.value = true
   }
@@ -324,6 +401,64 @@ export const useAppStore = defineStore('app', () => {
     feedReloadCounter.value += 1
   }
 
+  function persistReadingHistory(): void {
+    try {
+      localStorage.setItem(READING_HISTORY_KEY, JSON.stringify(readingHistory.value.slice(0, 100)))
+    } catch {
+      // ignore
+    }
+  }
+
+  function recordHistory(title: string, url: string): void {
+    const cleanUrl = (url || '').trim()
+    const cleanTitle = (title || '').trim()
+    if (!cleanUrl || !cleanUrl.startsWith('https://linux.sb/')) return
+    if (/^https:\/\/linux\.sb\/(login|signin|register|signup|\?|$)/i.test(cleanUrl)) return
+    if (!cleanTitle || cleanTitle === '烧饼社区' || cleanTitle === '推广领积分') return
+
+    const filtered = readingHistory.value.filter((item) => item.url !== cleanUrl)
+    readingHistory.value = [
+      { url: cleanUrl, title: cleanTitle.slice(0, 120), visitedAt: Date.now() },
+      ...filtered
+    ].slice(0, 100)
+    persistReadingHistory()
+  }
+
+  function removeHistoryItem(url: string): void {
+    readingHistory.value = readingHistory.value.filter((i) => i.url !== url)
+    persistReadingHistory()
+  }
+
+  function clearHistory(): void {
+    readingHistory.value = []
+    persistReadingHistory()
+  }
+
+  function activateTab(key: string): void {
+    const target = tabs.value.find((t) => t.key === key)
+    if (!target) return
+    target.sleeping = false
+    target.lastActiveAt = Date.now()
+    activeTabKey.value = key
+  }
+
+  function sortTabsPinnedFirst(): void {
+    const pinned = tabs.value.filter((t) => t.pinned)
+    const normal = tabs.value.filter((t) => !t.pinned)
+    tabs.value = [...pinned, ...normal]
+  }
+
+  function togglePinTab(key: string): void {
+    const tab = tabs.value.find((t) => t.key === key)
+    if (!tab || tab.isLogin) return
+    tab.pinned = !tab.pinned
+    if (tab.pinned) {
+      tab.sleeping = false
+      tab.lastActiveAt = Date.now()
+    }
+    sortTabsPinnedFirst()
+  }
+
   function openUrlInReader(title: string, url: string, isLogin = false): void {
     const normalized = url.trim()
     if (!normalized) return
@@ -331,6 +466,8 @@ export const useAppStore = defineStore('app', () => {
     const existing = tabs.value.find((t) => t.url === normalized || (isLogin && t.isLogin))
     if (existing) {
       existing.url = normalized
+      existing.sleeping = false
+      existing.lastActiveAt = Date.now()
       if (title && title !== '烧饼社区') {
         existing.title = title
       }
@@ -338,7 +475,9 @@ export const useAppStore = defineStore('app', () => {
     } else {
       const MAX_OPEN_TABS = 12
       if (tabs.value.length >= MAX_OPEN_TABS) {
-        const evictIdx = tabs.value.findIndex((t) => t.key !== activeTabKey.value && !t.isLogin)
+        const evictIdx = tabs.value.findIndex(
+          (t) => t.key !== activeTabKey.value && !t.isLogin && !t.pinned
+        )
         if (evictIdx !== -1) {
           tabs.value.splice(evictIdx, 1)
         }
@@ -350,9 +489,16 @@ export const useAppStore = defineStore('app', () => {
         key,
         title: title || '烧饼社区',
         url: normalized,
-        isLogin
+        isLogin,
+        pinned: false,
+        sleeping: false,
+        lastActiveAt: Date.now()
       })
       activeTabKey.value = key
+    }
+
+    if (!isLogin) {
+      recordHistory(title, normalized)
     }
   }
 
@@ -431,7 +577,7 @@ export const useAppStore = defineStore('app', () => {
     activeSection.value = 'promos'
     const existing = tabs.value.find((t) => t.isPromos)
     if (existing) {
-      activeTabKey.value = existing.key
+      activateTab(existing.key)
       return
     }
     const key = 'tab-promos'
@@ -439,7 +585,10 @@ export const useAppStore = defineStore('app', () => {
       key,
       title: '推广领积分',
       url: LINUXSB_HOME,
-      isPromos: true
+      isPromos: true,
+      pinned: false,
+      sleeping: false,
+      lastActiveAt: Date.now()
     })
     activeTabKey.value = key
   }
@@ -455,7 +604,15 @@ export const useAppStore = defineStore('app', () => {
   }
 
   function toggleSpacePopover(force?: boolean): void {
-    spacePopoverOpen.value = typeof force === 'boolean' ? force : !spacePopoverOpen.value
+    const next = typeof force === 'boolean' ? force : !spacePopoverOpen.value
+    if (next) historyPopoverOpen.value = false
+    spacePopoverOpen.value = next
+  }
+
+  function toggleHistoryPopover(force?: boolean): void {
+    const next = typeof force === 'boolean' ? force : !historyPopoverOpen.value
+    if (next) spacePopoverOpen.value = false
+    historyPopoverOpen.value = next
   }
 
   function updateSpaceLinks(links: SpaceLinkItem[]): void {
@@ -463,6 +620,25 @@ export const useAppStore = defineStore('app', () => {
     spaceLinks.value = links
     try {
       localStorage.setItem(SPACE_LINKS_KEY, JSON.stringify(links))
+    } catch {
+      // ignore
+    }
+  }
+
+  function updateUserAssets(metrics: UserAssetMetric[]): void {
+    if (!Array.isArray(metrics) || metrics.length === 0) return
+    const map = new Map<string, UserAssetMetric>()
+    for (const prev of userAssets.value) {
+      map.set(prev.label, prev)
+    }
+    for (const item of metrics) {
+      if (item.label && item.value) {
+        map.set(item.label, { ...map.get(item.label), ...item })
+      }
+    }
+    userAssets.value = Array.from(map.values()).slice(0, 6)
+    try {
+      localStorage.setItem(USER_ASSETS_KEY, JSON.stringify(userAssets.value))
     } catch {
       // ignore
     }
@@ -501,48 +677,127 @@ export const useAppStore = defineStore('app', () => {
     if (!tab) return
     if (patch.title) tab.title = patch.title
     if (patch.url) tab.url = patch.url
+    if (!tab.isLogin && !tab.isPromos && tab.title && tab.url) {
+      recordHistory(tab.title, tab.url)
+    }
   }
 
-  function closeTab(key: string): void {
+  function pushClosedTab(tab: ReaderTab): void {
+    if (tab.isLogin) return
+    recentlyClosedTabs.value = [
+      { title: tab.title, url: tab.url, isPromos: tab.isPromos },
+      ...recentlyClosedTabs.value.filter((item) => item.url !== tab.url)
+    ].slice(0, 20)
+  }
+
+  function closeTab(key: string, allowPinned = true): void {
     const idx = tabs.value.findIndex((t) => t.key === key)
     if (idx === -1) return
+    const target = tabs.value[idx]
+    if (target.pinned && !allowPinned) return
+    pushClosedTab(target)
     tabs.value.splice(idx, 1)
     if (activeTabKey.value === key) {
       const next = tabs.value[Math.max(0, idx - 1)]
-      activeTabKey.value = next ? next.key : ''
+      if (next) {
+        activateTab(next.key)
+      } else {
+        activeTabKey.value = ''
+      }
     }
+  }
+
+  function reopenLastClosedTab(): void {
+    const last = recentlyClosedTabs.value.shift()
+    if (!last) return
+    if (last.isPromos) {
+      openPromotionsInline()
+    } else {
+      openUrlInReader(last.title, last.url)
+    }
+  }
+
+  function switchTabByOffset(offset: number): void {
+    if (tabs.value.length <= 1) return
+    const curIdx = tabs.value.findIndex((t) => t.key === activeTabKey.value)
+    const base = curIdx === -1 ? 0 : curIdx
+    const nextIdx = (base + offset + tabs.value.length) % tabs.value.length
+    activateTab(tabs.value[nextIdx].key)
   }
 
   function closeLeftTabs(key: string): void {
     const idx = tabs.value.findIndex((t) => t.key === key)
     if (idx <= 0) return
-    const removedKeys = new Set(tabs.value.slice(0, idx).map((t) => t.key))
-    tabs.value.splice(0, idx)
+    const toRemove = tabs.value.slice(0, idx).filter((t) => !t.pinned)
+    if (toRemove.length === 0) return
+    const removedKeys = new Set(toRemove.map((t) => t.key))
+    for (const t of toRemove) pushClosedTab(t)
+    tabs.value = tabs.value.filter((t) => !removedKeys.has(t.key))
     if (removedKeys.has(activeTabKey.value)) {
-      activeTabKey.value = key
+      activateTab(key)
     }
   }
 
   function closeRightTabs(key: string): void {
     const idx = tabs.value.findIndex((t) => t.key === key)
     if (idx === -1 || idx >= tabs.value.length - 1) return
-    const removedKeys = new Set(tabs.value.slice(idx + 1).map((t) => t.key))
-    tabs.value.splice(idx + 1)
+    const toRemove = tabs.value.slice(idx + 1).filter((t) => !t.pinned)
+    if (toRemove.length === 0) return
+    const removedKeys = new Set(toRemove.map((t) => t.key))
+    for (const t of toRemove) pushClosedTab(t)
+    tabs.value = tabs.value.filter((t) => !removedKeys.has(t.key))
     if (removedKeys.has(activeTabKey.value)) {
-      activeTabKey.value = key
+      activateTab(key)
     }
   }
 
   function closeOtherTabs(key: string): void {
     const target = tabs.value.find((t) => t.key === key)
     if (!target) return
-    tabs.value = [target]
-    activeTabKey.value = target.key
+    const toRemove = tabs.value.filter((t) => t.key !== key && !t.pinned)
+    for (const t of toRemove) pushClosedTab(t)
+    tabs.value = tabs.value.filter((t) => t.key === key || t.pinned)
+    activateTab(target.key)
   }
 
   function closeAllTabs(): void {
-    tabs.value = []
-    activeTabKey.value = ''
+    const toRemove = tabs.value.filter((t) => !t.pinned)
+    for (const t of toRemove) pushClosedTab(t)
+    tabs.value = tabs.value.filter((t) => t.pinned)
+    if (tabs.value.length > 0) {
+      if (!tabs.value.some((t) => t.key === activeTabKey.value)) {
+        activateTab(tabs.value[0].key)
+      }
+    } else {
+      activeTabKey.value = ''
+    }
+  }
+
+  function runTabSleepSweep(): void {
+    if (!preferences.value.tabSleepEnabled) return
+    const thresholdMs = Math.max(3, preferences.value.tabSleepMinutes || 10) * 60 * 1000
+    const now = Date.now()
+    for (const tab of tabs.value) {
+      if (
+        tab.key !== activeTabKey.value &&
+        !tab.pinned &&
+        !tab.isLogin &&
+        !tab.sleeping &&
+        now - (tab.lastActiveAt || now) >= thresholdMs
+      ) {
+        tab.sleeping = true
+      }
+    }
+  }
+
+  function wakeAllSleepingTabs(): void {
+    const now = Date.now()
+    for (const tab of tabs.value) {
+      if (tab.sleeping) {
+        tab.sleeping = false
+        tab.lastActiveAt = now
+      }
+    }
   }
 
   async function saveBossKeyConfig(next: BossKeyConfig): Promise<BossKeyResult> {
@@ -560,11 +815,68 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function updatePreferences(patch: Partial<AppPreferences>): Promise<void> {
-    if (!window.shaobing) return
+    if (!window.shaobing) {
+      preferences.value = { ...preferences.value, ...patch }
+      syncDocumentTitle()
+      return
+    }
     if (typeof patch.disableHardwareAcceleration === 'boolean') {
       compatModeChanged.value = true
     }
     preferences.value = await window.shaobing.setPreferences(patch)
+    syncDocumentTitle()
+    if (patch.tabSleepEnabled === false) {
+      wakeAllSleepingTabs()
+    }
+  }
+
+  async function saveRadarConfig(next: RadarConfig): Promise<void> {
+    if (!window.shaobing) {
+      radarConfig.value = { ...next }
+      return
+    }
+    radarConfig.value = await window.shaobing.setRadarConfig(next)
+  }
+
+  async function scanRadarNow(): Promise<void> {
+    if (!window.shaobing || radarScanning.value) return
+    radarScanning.value = true
+    try {
+      radarHits.value = await window.shaobing.scanRadarNow()
+    } finally {
+      radarScanning.value = false
+    }
+  }
+
+  async function clearRadarHits(): Promise<void> {
+    radarHits.value = []
+    await window.shaobing?.clearRadarHits()
+  }
+
+  function handleDownloadUpdate(item: DownloadToastItem): void {
+    const idx = downloads.value.findIndex((d) => d.id === item.id)
+    if (idx !== -1) {
+      downloads.value.splice(idx, 1, item)
+    } else {
+      downloads.value = [item, ...downloads.value].slice(0, 4)
+    }
+    if (item.state === 'completed' || item.state === 'cancelled') {
+      window.setTimeout(() => {
+        dismissDownload(item.id)
+      }, 15000)
+    }
+  }
+
+  function dismissDownload(id: string): void {
+    downloads.value = downloads.value.filter((d) => d.id !== id)
+  }
+
+  async function openDownloadedFile(filePath: string): Promise<void> {
+    await window.shaobing?.openDownloadedFile(filePath)
+  }
+
+  async function showItemInFolder(filePath: string): Promise<void> {
+    await window.shaobing?.showItemInFolder(filePath)
   }
 
   async function relaunchApp(): Promise<void> {
@@ -586,8 +898,10 @@ export const useAppStore = defineStore('app', () => {
         profileUrl: undefined,
         notificationsUrl: undefined
       }
+      userAssets.value = []
       try {
         localStorage.removeItem(PROFILE_STORAGE_KEY)
+        localStorage.removeItem(USER_ASSETS_KEY)
       } catch {
         // ignore
       }
@@ -627,6 +941,10 @@ export const useAppStore = defineStore('app', () => {
     appVersion.value = await window.shaobing.getAppVersion()
     bossKey.value = await window.shaobing.getBossKeyConfig()
     preferences.value = await window.shaobing.getPreferences()
+    radarConfig.value = await window.shaobing.getRadarConfig()
+    radarHits.value = await window.shaobing.getRadarHits()
+    syncDocumentTitle()
+
     updateState.value = {
       status: 'idle',
       currentVersion: appVersion.value
@@ -652,10 +970,21 @@ export const useAppStore = defineStore('app', () => {
       updateState.value = state
     })
 
+    window.shaobing.onRadarHits((hits) => {
+      radarHits.value = hits
+    })
+
+    window.shaobing.onDownloadUpdate((item) => {
+      handleDownloadUpdate(item)
+    })
+
     await refreshAuthStatus()
     window.setInterval(() => {
       void refreshAuthStatus()
     }, 60000)
+    window.setInterval(() => {
+      runTabSleepSweep()
+    }, 30000)
   }
 
   return {
@@ -668,14 +997,20 @@ export const useAppStore = defineStore('app', () => {
     settingsModalOpen,
     settingsModalTab,
     spacePopoverOpen,
+    historyPopoverOpen,
     bossKey,
     preferences,
     compatModeChanged,
+    radarConfig,
+    radarHits,
+    radarScanning,
+    downloads,
     zoomFactor,
     restoreTabs,
     pendingSearchQuery,
     searchTriggerCounter,
     searchFocusCounter,
+    findInPageTriggerCounter,
     activeSection,
     activeBoardId,
     activeBoard,
@@ -686,7 +1021,11 @@ export const useAppStore = defineStore('app', () => {
     tabs,
     activeTabKey,
     activeTab,
+    recentlyClosedTabs,
+    canReopenClosedTab,
     spaceLinks,
+    userAssets,
+    readingHistory,
     groupedSpaceItems,
     totalSpaceCount,
     authStatus,
@@ -704,12 +1043,18 @@ export const useAppStore = defineStore('app', () => {
     toggleRestoreTabs,
     focusSearchInput,
     triggerSearch,
+    triggerFindInPage,
     openSettingsModal,
     toggleAlwaysOnTop,
     selectBoard,
     selectSortTab,
     navigateFeed,
     triggerFeedReload,
+    recordHistory,
+    removeHistoryItem,
+    clearHistory,
+    activateTab,
+    togglePinTab,
     openUrlInReader,
     openLoginInline,
     openProfileCenter,
@@ -721,10 +1066,14 @@ export const useAppStore = defineStore('app', () => {
     openPromotionsInline,
     openSpaceItem,
     toggleSpacePopover,
+    toggleHistoryPopover,
     updateSpaceLinks,
+    updateUserAssets,
     updateUserProfile,
     updateTabMeta,
     closeTab,
+    reopenLastClosedTab,
+    switchTabByOffset,
     closeLeftTabs,
     closeRightTabs,
     closeOtherTabs,
@@ -732,6 +1081,12 @@ export const useAppStore = defineStore('app', () => {
     saveBossKeyConfig,
     triggerBossKey,
     updatePreferences,
+    saveRadarConfig,
+    scanRadarNow,
+    clearRadarHits,
+    dismissDownload,
+    openDownloadedFile,
+    showItemInFolder,
     relaunchApp,
     openLogDir,
     refreshAuthStatus,

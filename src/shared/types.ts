@@ -15,6 +15,7 @@ export type NavSection =
   | 'messages'
   | 'favorites'
   | 'promos'
+  | 'history'
   | 'space'
   | 'profile'
   | 'login'
@@ -24,12 +25,27 @@ export interface SpaceLinkItem {
   url: string
 }
 
+export interface UserAssetMetric {
+  label: string
+  value: string
+  url?: string
+}
+
+export interface ReadingHistoryItem {
+  url: string
+  title: string
+  visitedAt: number
+}
+
 export interface ReaderTab {
   key: string
   title: string
   url: string
   isLogin?: boolean
   isPromos?: boolean
+  pinned?: boolean
+  sleeping?: boolean
+  lastActiveAt?: number
 }
 
 export interface AuthStatus {
@@ -74,14 +90,42 @@ export interface BossKeyResult {
   error?: string
 }
 
+export interface RadarConfig {
+  enabled: boolean
+  intervalMinutes: number
+  keywords: string[]
+}
+
+export interface RadarHit {
+  id: string
+  topicUrl: string
+  title: string
+  keyword: string
+  matchedAt: number
+}
+
+export interface DownloadToastItem {
+  id: string
+  filename: string
+  savePath: string
+  receivedBytes: number
+  totalBytes: number
+  state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
+}
+
 export interface AppPreferences {
   disableHardwareAcceleration: boolean
   closeToTray: boolean
   desktopNotifications: boolean
   openAtLogin: boolean
+  windowOpacity: number
+  disguiseEnabled: boolean
+  disguiseTitle: string
+  tabSleepEnabled: boolean
+  tabSleepMinutes: number
 }
 
-export type SettingsTabId = 'theme' | 'general' | 'bosskey' | 'update'
+export type SettingsTabId = 'theme' | 'general' | 'radar' | 'bosskey' | 'update'
 
 export interface ShaobingBridge {
   windowMinimize: () => Promise<void>
@@ -102,6 +146,13 @@ export interface ShaobingBridge {
   triggerBossKey: () => Promise<void>
   getPreferences: () => Promise<AppPreferences>
   setPreferences: (patch: Partial<AppPreferences>) => Promise<AppPreferences>
+  getRadarConfig: () => Promise<RadarConfig>
+  setRadarConfig: (config: RadarConfig) => Promise<RadarConfig>
+  getRadarHits: () => Promise<RadarHit[]>
+  clearRadarHits: () => Promise<void>
+  scanRadarNow: () => Promise<RadarHit[]>
+  openDownloadedFile: (filePath: string) => Promise<void>
+  showItemInFolder: (filePath: string) => Promise<void>
   relaunchApp: () => Promise<void>
   openLogDir: () => Promise<string>
   onOpenUrl: (handler: (payload: { title: string; url: string }) => void) => () => void
@@ -109,4 +160,7 @@ export interface ShaobingBridge {
   onOpenNotifications: (handler: () => void) => () => void
   onTriggerSearch: (handler: (query: string) => void) => () => void
   onUpdateState: (handler: (state: UpdateState) => void) => () => void
+  onRadarHits: (handler: (hits: RadarHit[]) => void) => () => void
+  onDownloadUpdate: (handler: (item: DownloadToastItem) => void) => () => void
+  onShortcut: (handler: (action: string) => void) => () => void
 }

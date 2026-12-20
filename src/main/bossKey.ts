@@ -16,6 +16,8 @@ export class BossKeyManager {
   private registeredAccelerator = ''
   private tray: Tray | null = null
   private hiddenByBossKey = false
+  private disguiseEnabled = false
+  private disguiseTitle = '文档阅读器'
   private onCheckUpdates?: () => void
 
   constructor(windowManager: MainWindowManager, onCheckUpdates?: () => void) {
@@ -65,11 +67,24 @@ export class BossKeyManager {
     return nativeImage.createEmpty()
   }
 
+  private getDisplayName(): string {
+    return this.disguiseEnabled && this.disguiseTitle ? this.disguiseTitle : '烧饼社区'
+  }
+
+  public setDisguise(enabled: boolean, title: string): void {
+    this.disguiseEnabled = Boolean(enabled)
+    this.disguiseTitle = (title || '').trim() || '文档阅读器'
+    if (this.tray && !this.tray.isDestroyed()) {
+      this.tray.setToolTip(this.getDisplayName())
+      this.updateTrayMenu()
+    }
+  }
+
   private ensureTray(): void {
     if (this.tray && !this.tray.isDestroyed()) return
     try {
       this.tray = new Tray(this.resolveTrayIcon())
-      this.tray.setToolTip('烧饼社区')
+      this.tray.setToolTip(this.getDisplayName())
       this.tray.on('click', () => {
         this.toggleVisibility()
       })
@@ -82,9 +97,10 @@ export class BossKeyManager {
   private updateTrayMenu(): void {
     if (!this.tray || this.tray.isDestroyed()) return
     const keyLabel = this.config.enabled ? ` (${this.config.accelerator})` : ''
+    const appName = this.getDisplayName()
     const menu = Menu.buildFromTemplate([
       {
-        label: this.hiddenByBossKey ? `显示烧饼社区${keyLabel}` : `隐藏窗口${keyLabel}`,
+        label: this.hiddenByBossKey ? `显示${appName}${keyLabel}` : `隐藏窗口${keyLabel}`,
         click: () => this.toggleVisibility()
       },
       {
@@ -96,7 +112,7 @@ export class BossKeyManager {
       },
       { type: 'separator' },
       {
-        label: '退出烧饼社区',
+        label: `退出${appName}`,
         click: () => app.quit()
       }
     ])

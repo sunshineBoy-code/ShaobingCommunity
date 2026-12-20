@@ -55,6 +55,32 @@ const iconMap: Record<string, any> = {
 
 const unreadCount = computed(() => store.authStatus.unreadCount || 0)
 
+const quickAssetCards = computed(() => {
+  if (store.userAssets.length > 0) {
+    return store.userAssets.slice(0, 3)
+  }
+  const findLink = (kw: string, fallback: string) =>
+    store.spaceLinks.find((l) => l.label.includes(kw))?.url || fallback
+  const uid = store.authStatus.userId
+  return [
+    {
+      label: '我的积分',
+      value: '查看 ↗',
+      url: findLink('积分', uid ? `https://linux.sb/user/${uid}?tab=points` : 'https://linux.sb/profile')
+    },
+    {
+      label: '我的烧饼',
+      value: '查看 ↗',
+      url: findLink('烧饼', 'https://linux.sb/profile')
+    },
+    {
+      label: '社区活跃度',
+      value: '查看 ↗',
+      url: findLink('活跃', 'https://linux.sb/profile')
+    }
+  ]
+})
+
 const filteredGroups = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   if (!q) return store.groupedSpaceItems
@@ -152,6 +178,30 @@ onUnmounted(() => {
           >
             <X class="h-4 w-4" />
           </button>
+        </div>
+
+        <!-- Personal Assets / Points Quick Strip -->
+        <div
+          v-if="store.authStatus.loggedIn"
+          class="border-b border-lindo-border bg-lindo-rail/45 px-4 py-2.5"
+        >
+          <div class="mb-1.5 flex items-center justify-between text-[10.5px] font-semibold text-zinc-400">
+            <span>个人资产速览</span>
+            <span v-if="store.userAssets.length === 0" class="text-[10px]">点击直达明细</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button
+              v-for="asset in quickAssetCards"
+              :key="asset.label"
+              class="rounded-xl border border-lindo-border bg-lindo-card/85 px-2.5 py-1.5 text-left transition hover:border-lindo-accent/60 hover:bg-lindo-hover"
+              @click="asset.url && store.openSpaceItem(asset.label, asset.url)"
+            >
+              <div class="truncate text-[10px] text-zinc-400">{{ asset.label }}</div>
+              <div class="mt-0.5 truncate text-xs font-bold text-lindo-accent">
+                {{ asset.value }}
+              </div>
+            </button>
+          </div>
         </div>
 
         <!-- Grouped 2-Column Items Grid -->

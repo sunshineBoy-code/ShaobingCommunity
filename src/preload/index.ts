@@ -2,6 +2,9 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   AppPreferences,
   BossKeyConfig,
+  DownloadToastItem,
+  RadarConfig,
+  RadarHit,
   SettingsTabId,
   ShaobingBridge,
   ThemeMode,
@@ -28,6 +31,15 @@ const api: ShaobingBridge = {
   getPreferences: () => ipcRenderer.invoke('shaobing:get-preferences'),
   setPreferences: (patch: Partial<AppPreferences>) =>
     ipcRenderer.invoke('shaobing:set-preferences', patch),
+  getRadarConfig: () => ipcRenderer.invoke('shaobing:get-radar-config'),
+  setRadarConfig: (config: RadarConfig) => ipcRenderer.invoke('shaobing:set-radar-config', config),
+  getRadarHits: () => ipcRenderer.invoke('shaobing:get-radar-hits'),
+  clearRadarHits: () => ipcRenderer.invoke('shaobing:clear-radar-hits'),
+  scanRadarNow: () => ipcRenderer.invoke('shaobing:scan-radar-now'),
+  openDownloadedFile: (filePath: string) =>
+    ipcRenderer.invoke('shaobing:open-downloaded-file', filePath),
+  showItemInFolder: (filePath: string) =>
+    ipcRenderer.invoke('shaobing:show-item-in-folder', filePath),
   relaunchApp: () => ipcRenderer.invoke('shaobing:relaunch-app'),
   openLogDir: () => ipcRenderer.invoke('shaobing:open-log-dir'),
   onOpenUrl: (handler) => {
@@ -57,6 +69,21 @@ const api: ShaobingBridge = {
     const listener = (_event: Electron.IpcRendererEvent, state: UpdateState) => handler(state)
     ipcRenderer.on('shaobing:update-state', listener)
     return () => ipcRenderer.removeListener('shaobing:update-state', listener)
+  },
+  onRadarHits: (handler: (hits: RadarHit[]) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, hits: RadarHit[]) => handler(hits)
+    ipcRenderer.on('shaobing:radar-hits', listener)
+    return () => ipcRenderer.removeListener('shaobing:radar-hits', listener)
+  },
+  onDownloadUpdate: (handler: (item: DownloadToastItem) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, item: DownloadToastItem) => handler(item)
+    ipcRenderer.on('shaobing:download-update', listener)
+    return () => ipcRenderer.removeListener('shaobing:download-update', listener)
+  },
+  onShortcut: (handler: (action: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, action: string) => handler(action)
+    ipcRenderer.on('shaobing:shortcut', listener)
+    return () => ipcRenderer.removeListener('shaobing:shortcut', listener)
   }
 }
 

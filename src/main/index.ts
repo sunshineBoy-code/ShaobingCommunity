@@ -12,6 +12,7 @@ import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { MainWindowManager } from './windowManager'
 import { AppAutoUpdater } from './updater'
 import { BossKeyManager } from './bossKey'
+import { TopicRadarManager } from './radar'
 import {
   getCrashLogDir,
   loadRuntimeConfig,
@@ -20,13 +21,21 @@ import {
   writeCrashLog
 } from './crashGuard'
 import { getAuthStatus, getShaobingSession, LINUXSB_ORIGIN } from './linuxsbApi'
-import type { AppPreferences, BossKeyConfig, ThemeMode } from '../shared/types'
+import type {
+  AppPreferences,
+  BossKeyConfig,
+  DownloadToastItem,
+  RadarConfig,
+  ThemeMode
+} from '../shared/types'
 
 let windowManager: MainWindowManager
 let updater: AppAutoUpdater
 let bossKey: BossKeyManager
+let radar: TopicRadarManager
 let isQuitting = false
 let lastUnreadCount: number | null = null
+let downloadListenerBound = false
 
 // Apply hardware acceleration compatibility mode BEFORE app.whenReady()
 const initialRuntime = loadRuntimeConfig()
@@ -51,6 +60,58 @@ function safeOpenExternal(url: string): Promise<void> {
   })
 }
 
+function applyStealthFromConfig(): void {
+  const cfg = loadRuntimeConfig()
+  windowManager?.applyStealthAppearance(
+    cfg.windowOpacity,
+    cfg.disguiseEnabled,
+    cfg.disguiseTitle
+  )
+  bossKey?.setDisguise(cfg.disguiseEnabled, cfg.disguiseTitle)
+}
+
+function attachDownloadManager(): void {
+  if (downloadListenerBound) return
+  downloadListenerBound = true
+
+  const ses = getShaobingSession()
+  ses.on('will-download', (_event, item) => {
+    const id = `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    let lastEmit = 0
+
+    const emitItem = (state: DownloadToastItem['state']) => {
+      const payload: DownloadToastItem = {
+        id,
+        filename: item.getFilename() || '未命名文件',
+        savePath: item.getSavePath() || '',
+        receivedBytes: item.getReceivedBytes(),
+        totalBytes: item.getTotalBytes(),
+        state
+      }
+      windowManager?.sendToRenderer('shaobing:download-update', payload)
+    }
+
+    emitItem('progressing')
+
+    item.on('updated', (_ev, state) => {
+      const now = Date.now()
+      if (now - lastEmit < 150) return
+      lastEmit = now
+      emitItem(state === 'interrupted' ? 'interrupted' : 'progressing')
+    })
+
+    item.once('done', (_ev, state) => {
+      emitItem(
+        state === 'completed'
+          ? 'completed'
+          : state === 'cancelled'
+            ? 'cancelled'
+            : 'interrupted'
+      )
+    })
+  })
+}
+
 function maybeNotifyNewUnread(unreadCount?: number): void {
   const count = Number(unreadCount || 0)
   if (lastUnreadCount === null) {
@@ -67,8 +128,9 @@ function maybeNotifyNewUnread(unreadCount?: number): void {
 
   try {
     const diff = count - prev
+    const appLabel = cfg.disguiseEnabled && cfg.disguiseTitle ? cfg.disguiseTitle : '烧饼社区'
     const n = new Notification({
-      title: '烧饼社区 · 新消息提醒',
+      title: `${appLabel} · 新消息提醒`,
       body: diff > 1 ? `新增 ${diff} 条提醒，当前共 ${count} 条未读通知，点击查看` : `你有 ${count} 条未读通知，点击查看`,
       icon: windowManager.resolveAppIcon()
     })
@@ -308,7 +370,46 @@ function registerIpcHandlers(): void {
       }
     }
     const updated = saveRuntimeConfig(nextPatch)
+    applyStealthFromConfig()
     return toPublicPreferences(updated)
+  })
+
+  ipcMain.handle('shaobing:get-radar-config', () => {
+    return radar.getConfig()
+  })
+
+  ipcMain.handle('shaobing:set-radar-config', (_event, config: RadarConfig) => {
+    return radar.updateConfig(config)
+  })
+
+  ipcMain.handle('shaobing:get-radar-hits', () => {
+    return radar.getHits()
+  })
+
+  ipcMain.handle('shaobing:clear-radar-hits', () => {
+    radar.clearHits()
+  })
+
+  ipcMain.handle('shaobing:scan-radar-now', () => {
+    return radar.scanNow()
+  })
+
+  ipcMain.handle('shaobing:open-downloaded-file', async (_event, filePath: string) => {
+    if (!filePath) return
+    try {
+      await shell.openPath(filePath)
+    } catch (err) {
+      writeCrashLog('openDownloadedFile', err)
+    }
+  })
+
+  ipcMain.handle('shaobing:show-item-in-folder', (_event, filePath: string) => {
+    if (!filePath) return
+    try {
+      shell.showItemInFolder(filePath)
+    } catch (err) {
+      writeCrashLog('showItemInFolder', err)
+    }
   })
 
   ipcMain.handle('shaobing:relaunch-app', () => {
@@ -364,6 +465,23 @@ if (gotSingleLock) {
     app.on('web-contents-created', (_, contents) => {
       if (contents.getType() === 'webview') {
         attachWebviewContextMenu(contents)
+        contents.on('before-input-event', (event, input) => {
+          if (input.type !== 'keyDown') return
+          const mod = input.control || input.meta
+          if (!mod || input.alt) return
+          const key = (input.key || '').toLowerCase()
+          let action = ''
+          if (key === 'f' && !input.shift) action = 'find-in-page'
+          else if (key === 'k' && !input.shift) action = 'focus-search'
+          else if (key === 'w' && !input.shift) action = 'close-tab'
+          else if (key === 't' && input.shift) action = 'reopen-tab'
+          else if (key === 'h' && !input.shift) action = 'toggle-history'
+          else if (key === 'tab') action = input.shift ? 'prev-tab' : 'next-tab'
+          if (action) {
+            event.preventDefault()
+            windowManager?.sendToRenderer('shaobing:shortcut', action)
+          }
+        })
         contents.setWindowOpenHandler(({ url }) => {
           if (
             url.startsWith(LINUXSB_ORIGIN) ||
@@ -388,9 +506,15 @@ if (gotSingleLock) {
       windowManager.sendToRenderer('shaobing:open-settings', 'update')
       void updater.checkForUpdates(false)
     })
+    radar = new TopicRadarManager(windowManager, () => {
+      bossKey?.showWindow()
+    })
     registerIpcHandlers()
+    attachDownloadManager()
     windowManager.open()
     bossKey.init()
+    applyStealthFromConfig()
+    radar.init()
     updater.scheduleStartupCheck()
 
     app.on('activate', () => {
@@ -405,6 +529,7 @@ if (gotSingleLock) {
   })
 
   app.on('will-quit', () => {
+    radar?.dispose()
     bossKey?.dispose()
   })
 
