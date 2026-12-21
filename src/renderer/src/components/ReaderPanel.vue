@@ -29,7 +29,9 @@ import {
   ChevronUp,
   ChevronDown,
   RotateCcw,
-  WifiOff
+  WifiOff,
+  MoreHorizontal,
+  List
 } from 'lucide-vue-next'
 import { useAppStore, LINUXSB_HOME } from '../stores/appStore'
 import { buildPurifyCss, buildPurifyScript } from '../utils/sitePurifier'
@@ -40,9 +42,39 @@ const webviewMap = new Map<string, any>()
 const cssKeyMap = new Map<string, string>()
 const maskingTabs = reactive<Record<string, boolean>>({})
 const failedTabs = reactive<Record<string, string>>({})
+const panelRef = ref<HTMLElement | null>(null)
 const tabStripRef = ref<HTMLElement | null>(null)
+const tabListBtnRef = ref<HTMLElement | null>(null)
+const moreBtnRef = ref<HTMLElement | null>(null)
+const tabBtnMap = new Map<string, HTMLElement>()
 const draggingTabKey = ref<string | null>(null)
+const panelWidth = ref(800)
+const tabStripWidth = ref(500)
+let panelResizeObserver: ResizeObserver | null = null
 let themeStaggerTimers: number[] = []
+
+const NARROW_PANEL_BREAKPOINT = 680
+const isNarrowPanel = computed(() => panelWidth.value < NARROW_PANEL_BREAKPOINT)
+
+const pinnedTabCount = computed(() => store.tabs.filter((t) => t.pinned).length)
+const unpinnedTabCount = computed(() => store.tabs.filter((t) => !t.pinned).length)
+const estimatedTabWidth = computed(() => {
+  if (unpinnedTabCount.value === 0) return 200
+  const pinnedPx = pinnedTabCount.value * (isNarrowPanel.value ? 34 : 112)
+  const gaps = Math.max(0, store.tabs.length - 1) * 4
+  const avail = Math.max(0, tabStripWidth.value - pinnedPx - gaps)
+  return avail / unpinnedTabCount.value
+})
+const isCompactTabs = computed(() => estimatedTabWidth.value < 120)
+
+const hasUnpinnedTabs = computed(() => store.tabs.some((t) => !t.pinned))
+const canCloseOthersFromActive = computed(() => {
+  const activeKey = store.activeTabKey
+  return Boolean(activeKey) && store.tabs.some((t) => t.key !== activeKey && !t.pinned)
+})
+
+const tabListMenu = reactive({ open: false, x: 0, y: 0 })
+const moreMenu = reactive({ open: false, x: 0, y: 0 })
 
 // Ctrl+F Find-in-page state
 const findOpen = ref(false)
@@ -164,7 +196,7 @@ watch(
 
 watch(
   () => store.activeTabKey,
-  (_next, prev) => {
+  (next, prev) => {
     if (prev && webviewMap.has(prev)) {
       try {
         webviewMap.get(prev)?.stopFindInPage?.('clearSelection')
@@ -179,11 +211,105 @@ watch(
         void nextTick(() => runFind(true, false))
       }
     }
+    if (next) {
+      void nextTick(() => {
+        tabBtnMap.get(next)?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+          inline: 'nearest'
+        })
+      })
+    }
   }
 )
 
+watch(
+  () => store.tabs.length,
+  (len) => {
+    if (len === 0) {
+      tabListMenu.open = false
+    }
+  }
+)
+
+function bindTabBtnRef(key: string, el: unknown): void {
+  if (el instanceof HTMLElement) {
+    tabBtnMap.set(key, el)
+  } else {
+    tabBtnMap.delete(key)
+  }
+}
+
+function closeFloatingPopovers(): void {
+  tabListMenu.open = false
+  moreMenu.open = false
+}
+
+function toggleTabListMenu(): void {
+  if (tabListMenu.open) {
+    tabListMenu.open = false
+    return
+  }
+  closeContextMenu()
+  moreMenu.open = false
+  const rect = tabListBtnRef.value?.getBoundingClientRect()
+  const menuW = 288
+  if (rect) {
+    tabListMenu.x = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8))
+    tabListMenu.y = rect.bottom + 6
+  } else {
+    tabListMenu.x = Math.max(8, window.innerWidth - menuW - 12)
+    tabListMenu.y = 48
+  }
+  tabListMenu.open = true
+}
+
+function toggleMoreMenu(): void {
+  if (moreMenu.open) {
+    moreMenu.open = false
+    return
+  }
+  closeContextMenu()
+  tabListMenu.open = false
+  const rect = moreBtnRef.value?.getBoundingClientRect()
+  const menuW = 168
+  if (rect) {
+    moreMenu.x = Math.max(8, Math.min(rect.right - menuW, window.innerWidth - menuW - 8))
+    moreMenu.y = rect.bottom + 6
+  } else {
+    moreMenu.x = Math.max(8, window.innerWidth - menuW - 12)
+    moreMenu.y = 48
+  }
+  moreMenu.open = true
+}
+
+function handleTabListSelect(key: string): void {
+  store.activateTab(key)
+  tabListMenu.open = false
+}
+
+function handleTabListClose(key: string): void {
+  store.closeTab(key, true)
+  if (store.tabs.length === 0) {
+    tabListMenu.open = false
+  }
+}
+
+function handleTabListCloseOthers(): void {
+  if (store.activeTabKey) {
+    store.closeOtherTabs(store.activeTabKey)
+  }
+  tabListMenu.open = false
+}
+
+function handleTabListCloseAll(): void {
+  store.closeAllTabs()
+  tabListMenu.open = false
+}
+
 function openTabContextMenu(e: MouseEvent, key: string | null): void {
   if (store.tabs.length === 0 && !store.canReopenClosedTab) return
+  closeFloatingPopovers()
   const menuW = 196
   const menuH = key ? 310 : 96
   const x = Math.min(e.clientX, window.innerWidth - menuW - 8)
@@ -269,18 +395,44 @@ function handleKeydown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     if (contextMenu.open) {
       closeContextMenu()
+    } else if (tabListMenu.open || moreMenu.open) {
+      closeFloatingPopovers()
     } else if (findOpen.value) {
       closeFindBar()
     }
   }
 }
 
+function updateContainerWidths(): void {
+  if (panelRef.value) {
+    panelWidth.value = panelRef.value.clientWidth
+  }
+  if (tabStripRef.value) {
+    tabStripWidth.value = tabStripRef.value.clientWidth
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('resize', closeFloatingPopovers)
+  updateContainerWidths()
+  if (typeof ResizeObserver !== 'undefined') {
+    panelResizeObserver = new ResizeObserver(() => {
+      updateContainerWidths()
+      if (!isNarrowPanel.value && moreMenu.open) {
+        moreMenu.open = false
+      }
+    })
+    if (panelRef.value) panelResizeObserver.observe(panelRef.value)
+    if (tabStripRef.value) panelResizeObserver.observe(tabStripRef.value)
+  }
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('resize', closeFloatingPopovers)
+  panelResizeObserver?.disconnect()
+  panelResizeObserver = null
   for (const id of themeStaggerTimers) window.clearTimeout(id)
   themeStaggerTimers = []
 })
@@ -555,75 +707,117 @@ function handleClose(): void {
 </script>
 
 <template>
-  <section class="relative flex h-full min-w-0 flex-1 flex-col bg-lindo-panel">
+  <section ref="panelRef" class="relative flex h-full min-w-0 flex-1 flex-col bg-lindo-panel">
     <!-- Clean Multi-Tab Bar + Window Controls -->
     <header
-      class="drag-region flex h-11 shrink-0 items-center justify-between border-b border-lindo-border bg-lindo-bg px-2.5"
+      class="drag-region flex h-11 shrink-0 items-center justify-between gap-1.5 border-b border-lindo-border bg-lindo-bg px-2.5"
     >
-      <!-- Multi Tabs (Middle-click to close, Right-click for Pin & Batch Close, Drag to reorder, Wheel to scroll) -->
-      <div
-        ref="tabStripRef"
-        class="no-drag flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-2"
-        @wheel="handleTabStripWheel"
-        @contextmenu.prevent="openTabContextMenu($event, null)"
-      >
-        <button
-          v-for="tab in store.tabs"
-          :key="tab.key"
-          draggable="true"
-          class="group flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition"
-          :class="[
-            tab.pinned ? 'max-w-[140px]' : 'max-w-[220px]',
-            draggingTabKey === tab.key ? 'opacity-50' : '',
-            store.activeTabKey === tab.key
-              ? 'border-lindo-border bg-lindo-card font-semibold text-zinc-900 dark:text-zinc-100'
-              : tab.sleeping
-                ? 'border-transparent text-zinc-400 opacity-65 hover:bg-lindo-hover hover:opacity-100'
-                : 'border-transparent text-zinc-500 hover:bg-lindo-hover dark:text-zinc-400'
-          ]"
-          :title="
-            tab.pinned
-              ? `${tab.title}（已固定 · 拖拽排序 · 右键可取消固定）`
-              : tab.sleeping
-                ? `${tab.title}（已自动休眠释放内存 · 点击唤醒，中键关闭）`
-                : `${tab.title}（拖拽排序 · 中键关闭 · 右键可固定或批量关闭）`
-          "
-          @click="store.activateTab(tab.key)"
-          @auxclick.middle.prevent="store.closeTab(tab.key, false)"
-          @contextmenu.prevent.stop="openTabContextMenu($event, tab.key)"
-          @dragstart="handleTabDragStart(tab.key, $event)"
-          @dragover.prevent
-          @drop.prevent="handleTabDrop(tab.key)"
-          @dragend="handleTabDragEnd"
+      <!-- Multi Tabs Area (Dynamic Elastic Tabs + Fixed New Tab & Tab List Controls) -->
+      <div class="no-drag flex min-w-0 flex-1 items-center gap-1">
+        <div
+          ref="tabStripRef"
+          class="tab-strip-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+          @wheel="handleTabStripWheel"
+          @contextmenu.prevent="openTabContextMenu($event, null)"
         >
-          <Pin v-if="tab.pinned" class="h-3 w-3 shrink-0 text-lindo-accent" />
-          <Moon v-else-if="tab.sleeping" class="h-3 w-3 shrink-0 text-zinc-400" />
-          <LogIn v-else-if="tab.isLogin" class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
-          <Sparkles v-else-if="tab.isPromos" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
-          <Trophy v-else-if="isLeaderboardUrl(tab.url)" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
-          <FileText v-else class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
-
-          <span class="truncate">{{ tab.title }}</span>
-
-          <span
-            v-if="!tab.pinned"
-            class="ml-0.5 rounded p-0.5 text-zinc-400 opacity-70 hover:bg-lindo-hover hover:text-zinc-900 group-hover:opacity-100 dark:hover:text-zinc-100"
-            @click.stop="store.closeTab(tab.key, true)"
+          <button
+            v-for="tab in store.tabs"
+            :key="tab.key"
+            :ref="(el) => bindTabBtnRef(tab.key, el)"
+            draggable="true"
+            class="group relative flex items-center gap-1.5 rounded-lg border py-1 text-xs transition"
+            :class="[
+              tab.pinned
+                ? isNarrowPanel
+                  ? 'w-7 shrink-0 justify-center px-0'
+                  : 'max-w-[116px] shrink-0 px-2'
+                : store.activeTabKey === tab.key
+                  ? 'min-w-[96px] max-w-[200px] flex-1 px-2'
+                  : 'min-w-[72px] max-w-[200px] flex-1 px-2',
+              draggingTabKey === tab.key ? 'opacity-50' : '',
+              store.activeTabKey === tab.key
+                ? 'border-lindo-border bg-lindo-card font-semibold text-zinc-900 dark:text-zinc-100'
+                : tab.sleeping
+                  ? 'border-transparent text-zinc-400 opacity-65 hover:bg-lindo-hover hover:opacity-100'
+                  : 'border-transparent text-zinc-500 hover:bg-lindo-hover dark:text-zinc-400'
+            ]"
+            :title="
+              tab.pinned
+                ? `${tab.title}（已固定 · 拖拽排序 · 右键可取消固定）`
+                : tab.sleeping
+                  ? `${tab.title}（已自动休眠释放内存 · 点击唤醒，中键关闭）`
+                  : `${tab.title}（拖拽排序 · 中键关闭 · 右键可固定或批量关闭）`
+            "
+            @click="store.activateTab(tab.key)"
+            @auxclick.middle.prevent="store.closeTab(tab.key, false)"
+            @contextmenu.prevent.stop="openTabContextMenu($event, tab.key)"
+            @dragstart="handleTabDragStart(tab.key, $event)"
+            @dragover.prevent
+            @drop.prevent="handleTabDrop(tab.key)"
+            @dragend="handleTabDragEnd"
           >
-            <X class="h-3 w-3" />
-          </span>
-        </button>
+            <Pin v-if="tab.pinned" class="h-3 w-3 shrink-0 text-lindo-accent" />
+            <Moon v-else-if="tab.sleeping" class="h-3 w-3 shrink-0 text-zinc-400" />
+            <LogIn v-else-if="tab.isLogin" class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
+            <Sparkles v-else-if="tab.isPromos" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
+            <Trophy
+              v-else-if="isLeaderboardUrl(tab.url)"
+              class="h-3.5 w-3.5 shrink-0 text-amber-500"
+            />
+            <FileText v-else class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
 
-        <button
-          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-lindo-hover hover:text-lindo-accent"
-          title="新建标签"
-          @click="handleOpenNewTab"
-        >
-          <Plus class="h-3.5 w-3.5" />
-        </button>
+            <span
+              v-if="!(tab.pinned && isNarrowPanel)"
+              class="min-w-0 flex-1 truncate text-left"
+            >
+              {{ tab.title }}
+            </span>
+
+            <span
+              v-if="!tab.pinned"
+              :class="
+                isCompactTabs && store.activeTabKey !== tab.key
+                  ? 'pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 rounded bg-lindo-hover/95 p-0.5 text-zinc-400 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-rose-500/20 hover:text-rose-400'
+                  : 'shrink-0 rounded p-0.5 text-zinc-400 opacity-75 transition hover:bg-rose-500/20 hover:text-rose-400 group-hover:opacity-100'
+              "
+              title="关闭标签"
+              @click.stop="store.closeTab(tab.key, true)"
+            >
+              <X class="h-3 w-3" />
+            </span>
+          </button>
+        </div>
+
+        <!-- Fixed Controls: Always visible regardless of tab scroll -->
+        <div class="flex shrink-0 items-center gap-0.5">
+          <button
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-lindo-hover hover:text-lindo-accent"
+            title="新建标签"
+            @click="handleOpenNewTab"
+          >
+            <Plus class="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            v-if="store.tabs.length > 0"
+            ref="tabListBtnRef"
+            class="flex h-7 shrink-0 items-center gap-1 rounded-lg border px-1.5 text-[11px] font-medium transition"
+            :class="
+              tabListMenu.open
+                ? 'border-lindo-accent/40 bg-lindo-accentSoft text-lindo-accent'
+                : 'border-lindo-border/80 bg-lindo-card/70 text-zinc-500 hover:bg-lindo-hover hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100'
+            "
+            title="查看全部已打开标签（快速切换或关闭）"
+            @click="toggleTabListMenu"
+          >
+            <List class="h-3 w-3 shrink-0" />
+            <span class="font-mono text-[10.5px] leading-none">{{ store.tabs.length }}</span>
+            <ChevronDown class="h-3 w-3 shrink-0 opacity-75" />
+          </button>
+        </div>
       </div>
 
-      <!-- Compact Action Toolbar + Window Controls -->
+      <!-- Compact Action Toolbar + Window Controls (auto-collapses secondary actions in narrow split) -->
       <div class="no-drag flex shrink-0 items-center gap-0.5">
         <button
           v-if="store.zoomFactor !== 1"
@@ -636,32 +830,38 @@ function handleClose(): void {
 
         <button
           v-if="store.hasUpdateReady"
-          class="mr-1 flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-400 transition hover:bg-emerald-500/25"
+          class="mr-0.5 flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-400 transition hover:bg-emerald-500/25"
           title="有新版本可用"
           @click="store.openSettingsModal('update')"
         >
           <DownloadCloud class="h-3 w-3" />
-          <span>{{ store.updateState.status === 'downloaded' ? '重启更新' : '新版本' }}</span>
+          <span v-if="!isNarrowPanel">{{
+            store.updateState.status === 'downloaded' ? '重启更新' : '新版本'
+          }}</span>
         </button>
 
-        <button
-          v-if="store.activeTab"
-          class="rounded-lg p-1.5 transition hover:bg-lindo-hover"
-          :class="findOpen ? 'bg-lindo-accentSoft text-lindo-accent' : 'text-zinc-500 dark:text-zinc-400'"
-          title="页内查找 (Ctrl+F)"
-          @click="findOpen ? closeFindBar() : openFindBar()"
-        >
-          <Search class="h-3.5 w-3.5" />
-        </button>
+        <template v-if="!isNarrowPanel">
+          <button
+            v-if="store.activeTab"
+            class="rounded-lg p-1.5 transition hover:bg-lindo-hover"
+            :class="
+              findOpen ? 'bg-lindo-accentSoft text-lindo-accent' : 'text-zinc-500 dark:text-zinc-400'
+            "
+            title="页内查找 (Ctrl+F)"
+            @click="findOpen ? closeFindBar() : openFindBar()"
+          >
+            <Search class="h-3.5 w-3.5" />
+          </button>
 
-        <button
-          v-if="store.activeTab"
-          class="rounded-lg p-1.5 text-zinc-500 transition hover:bg-lindo-hover dark:text-zinc-400"
-          title="返回上一页"
-          @click="handleBack"
-        >
-          <ArrowLeft class="h-3.5 w-3.5" />
-        </button>
+          <button
+            v-if="store.activeTab"
+            class="rounded-lg p-1.5 text-zinc-500 transition hover:bg-lindo-hover dark:text-zinc-400"
+            title="返回上一页"
+            @click="handleBack"
+          >
+            <ArrowLeft class="h-3.5 w-3.5" />
+          </button>
+        </template>
 
         <button
           v-if="store.activeTab"
@@ -673,17 +873,39 @@ function handleClose(): void {
         </button>
 
         <button
-          class="ml-0.5 flex items-center gap-1 rounded-lg border border-lindo-accent/30 bg-lindo-accentSoft px-2 py-1 text-[11px] font-medium text-lindo-accent transition hover:opacity-90"
-          :title="store.authStatus.loggedIn ? '打开个人中心 (/profile)' : '在当前面板内登录账号'"
+          v-if="isNarrowPanel && store.activeTab"
+          ref="moreBtnRef"
+          class="rounded-lg p-1.5 transition hover:bg-lindo-hover"
+          :class="
+            moreMenu.open || findOpen
+              ? 'bg-lindo-accentSoft text-lindo-accent'
+              : 'text-zinc-500 dark:text-zinc-400'
+          "
+          title="更多页面操作（查找 / 返回 / 在浏览器打开）"
+          @click="toggleMoreMenu"
+        >
+          <MoreHorizontal class="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          class="ml-0.5 flex items-center gap-1 rounded-lg border border-lindo-accent/30 bg-lindo-accentSoft py-1 text-[11px] font-medium text-lindo-accent transition hover:opacity-90"
+          :class="isNarrowPanel ? 'px-1.5' : 'px-2'"
+          :title="
+            store.authStatus.loggedIn
+              ? `${store.authStatus.username || '个人中心'} · 打开个人中心 (/profile)`
+              : '在当前面板内登录账号'
+          "
           @click="store.openProfileCenter()"
         >
           <User v-if="store.authStatus.loggedIn" class="h-3 w-3" />
           <LogIn v-else class="h-3 w-3" />
-          <span>{{ store.authStatus.loggedIn ? store.authStatus.username || '个人中心' : '登录' }}</span>
+          <span v-if="!isNarrowPanel">{{
+            store.authStatus.loggedIn ? store.authStatus.username || '个人中心' : '登录'
+          }}</span>
         </button>
 
         <button
-          v-if="store.activeTab"
+          v-if="!isNarrowPanel && store.activeTab"
           class="rounded-lg p-1.5 text-zinc-500 transition hover:bg-lindo-hover hover:text-lindo-accent dark:text-zinc-400"
           title="在浏览器打开"
           @click="handleOpenExternal"
@@ -985,6 +1207,165 @@ function handleClose(): void {
           >
             <Trash2 class="h-3.5 w-3.5" />
             <span>关闭所有非固定标签</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fixed Tab List Dropdown Popover -->
+      <div
+        v-if="tabListMenu.open"
+        class="fixed inset-0 z-50"
+        @click="tabListMenu.open = false"
+        @contextmenu.prevent="tabListMenu.open = false"
+      >
+        <div
+          class="fixed z-50 w-72 overflow-hidden rounded-xl border border-lindo-border bg-lindo-card/95 text-xs text-zinc-800 shadow-2xl shadow-black/40 backdrop-blur-xl dark:text-zinc-200"
+          :style="{ left: `${tabListMenu.x}px`, top: `${tabListMenu.y}px` }"
+          @click.stop
+        >
+          <div
+            class="flex items-center justify-between border-b border-lindo-border px-3 py-2 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+          >
+            <span>已打开标签 ({{ store.tabs.length }})</span>
+            <button
+              v-if="store.canReopenClosedTab"
+              class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-lindo-accent transition hover:bg-lindo-hover"
+              title="恢复刚关闭的标签 (Ctrl+Shift+T)"
+              @click="
+                () => {
+                  store.reopenLastClosedTab()
+                  tabListMenu.open = false
+                }
+              "
+            >
+              <RotateCcw class="h-3 w-3" />
+              <span>恢复</span>
+            </button>
+          </div>
+
+          <div class="max-h-[340px] space-y-0.5 overflow-y-auto p-1">
+            <div
+              v-for="tab in store.tabs"
+              :key="tab.key"
+              class="group flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition"
+              :class="
+                store.activeTabKey === tab.key
+                  ? 'bg-lindo-accentSoft font-semibold text-zinc-900 dark:text-zinc-100'
+                  : tab.sleeping
+                    ? 'text-zinc-400 hover:bg-lindo-hover hover:text-zinc-700 dark:hover:text-zinc-200'
+                    : 'text-zinc-700 hover:bg-lindo-hover dark:text-zinc-300'
+              "
+              :title="tab.title"
+              @click="handleTabListSelect(tab.key)"
+            >
+              <Pin v-if="tab.pinned" class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
+              <span
+                v-else-if="store.activeTabKey === tab.key"
+                class="h-2 w-2 shrink-0 rounded-full bg-lindo-accent"
+              />
+              <Moon v-else-if="tab.sleeping" class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <Sparkles v-else-if="tab.isPromos" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              <Trophy
+                v-else-if="isLeaderboardUrl(tab.url)"
+                class="h-3.5 w-3.5 shrink-0 text-amber-500"
+              />
+              <FileText v-else class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+
+              <span class="min-w-0 flex-1 truncate">{{ tab.title }}</span>
+
+              <span
+                v-if="tab.pinned"
+                class="shrink-0 rounded bg-lindo-hover px-1 py-0.5 text-[10px] text-zinc-400"
+              >
+                固定
+              </span>
+              <button
+                v-else
+                class="shrink-0 rounded-md p-1 text-zinc-400 transition hover:bg-rose-500/20 hover:text-rose-400"
+                title="关闭该标签"
+                @click.stop="handleTabListClose(tab.key)"
+              >
+                <X class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-if="hasUnpinnedTabs"
+            class="flex items-center justify-between border-t border-lindo-border px-2 py-1.5 text-[11px]"
+          >
+            <button
+              class="rounded-lg px-2 py-1 text-zinc-500 transition dark:text-zinc-400"
+              :disabled="!canCloseOthersFromActive"
+              :class="
+                canCloseOthersFromActive
+                  ? 'hover:bg-lindo-hover hover:text-zinc-900 dark:hover:text-zinc-100'
+                  : 'cursor-not-allowed opacity-40'
+              "
+              @click="handleTabListCloseOthers"
+            >
+              关闭其他
+            </button>
+            <button
+              class="rounded-lg px-2 py-1 text-rose-500 transition hover:bg-rose-500/15"
+              @click="handleTabListCloseAll"
+            >
+              关闭所有非固定
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Narrow Split More Actions Popover -->
+      <div
+        v-if="moreMenu.open"
+        class="fixed inset-0 z-50"
+        @click="moreMenu.open = false"
+        @contextmenu.prevent="moreMenu.open = false"
+      >
+        <div
+          class="fixed z-50 w-44 rounded-xl border border-lindo-border bg-lindo-card/95 p-1 text-xs text-zinc-800 shadow-2xl shadow-black/40 backdrop-blur-xl dark:text-zinc-200"
+          :style="{ left: `${moreMenu.x}px`, top: `${moreMenu.y}px` }"
+          @click.stop
+        >
+          <button
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-lindo-hover"
+            :class="findOpen ? 'text-lindo-accent' : ''"
+            @click="
+              () => {
+                moreMenu.open = false
+                findOpen ? closeFindBar() : openFindBar()
+              }
+            "
+          >
+            <Search class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            <span>页内查找 (Ctrl+F)</span>
+          </button>
+
+          <button
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-lindo-hover"
+            @click="
+              () => {
+                moreMenu.open = false
+                handleBack()
+              }
+            "
+          >
+            <ArrowLeft class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            <span>返回上一页</span>
+          </button>
+
+          <button
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-lindo-hover"
+            @click="
+              () => {
+                moreMenu.open = false
+                handleOpenExternal()
+              }
+            "
+          >
+            <ArrowUpRight class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            <span>在浏览器打开</span>
           </button>
         </div>
       </div>

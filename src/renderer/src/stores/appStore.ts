@@ -201,10 +201,10 @@ export const useAppStore = defineStore('app', () => {
     cookieCount: 0
   })
 
-  const appVersion = ref('1.0.8')
+  const appVersion = ref('1.0.9')
   const updateState = ref<UpdateState>({
     status: 'idle',
-    currentVersion: '1.0.8'
+    currentVersion: '1.0.9'
   })
 
   const activeTab = computed(() => tabs.value.find((t) => t.key === activeTabKey.value) || null)
