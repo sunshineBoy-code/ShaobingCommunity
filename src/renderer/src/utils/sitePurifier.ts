@@ -48,8 +48,17 @@ export function buildPurifyCss(
       padding: 0 !important;
     }
 
+    html .forum-enhancements-page-content,
+    html.lsb-apple-enabled .forum-enhancements-page-content,
+    html .forum-enhancements-left-fixed + .forum-enhancements-page-content,
+    html.lsb-apple-enabled .forum-enhancements-left-fixed + .forum-enhancements-page-content {
+      margin-left: 0 !important;
+    }
+
     html .forum-layout,
-    html.lsb-apple-enabled .forum-layout {
+    html .forum-layout-has-sidebar,
+    html.lsb-apple-enabled .forum-layout,
+    html.lsb-apple-enabled .forum-layout-has-sidebar {
       display: block !important;
       grid-template-columns: 1fr !important;
       gap: 0 !important;

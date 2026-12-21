@@ -21,6 +21,7 @@ import {
   Trash2,
   XCircle,
   Sparkles,
+  Trophy,
   Pin,
   PinOff,
   Moon,
@@ -61,6 +62,16 @@ const contextMenu = reactive<TabContextMenuState>({
 const copyToast = ref(false)
 
 const currentUrl = computed(() => store.activeTab?.url || LINUXSB_HOME)
+
+function isLeaderboardUrl(url?: string): boolean {
+  if (!url) return false
+  try {
+    const u = new URL(url)
+    return u.origin === 'https://linux.sb' && u.pathname.startsWith('/leaderboard')
+  } catch {
+    return false
+  }
+}
 
 const contextTargetTab = computed(() =>
   contextMenu.targetKey ? store.tabs.find((t) => t.key === contextMenu.targetKey) || null : null
@@ -509,6 +520,7 @@ function handleClose(): void {
           <Moon v-else-if="tab.sleeping" class="h-3 w-3 shrink-0 text-zinc-400" />
           <LogIn v-else-if="tab.isLogin" class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
           <Sparkles v-else-if="tab.isPromos" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <Trophy v-else-if="isLeaderboardUrl(tab.url)" class="h-3.5 w-3.5 shrink-0 text-amber-500" />
           <FileText v-else class="h-3.5 w-3.5 shrink-0 text-lindo-accent" />
 
           <span class="truncate">{{ tab.title }}</span>

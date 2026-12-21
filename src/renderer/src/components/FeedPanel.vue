@@ -116,7 +116,7 @@ function buildFeedRuntimeScript(lockRight: boolean): string {
             return { type: 'login', url: u.href };
           }
           if (!window.__SHAOBING_LOCK_RIGHT__) return null;
-          if (/^\\/(topic|user|direct_messages|topic_edit|profile)\\b/i.test(p)) {
+          if (/^\\/(topic|user|direct_messages|topic_edit|profile|leaderboard)\\b/i.test(p)) {
             return { type: 'open', url: u.href };
           }
           return null;
@@ -218,7 +218,7 @@ function handleWillNavigate(e: any): void {
       }
       if (
         store.lockFeedToRight &&
-        /^\/(topic|user|direct_messages|topic_edit|profile)\b/i.test(u.pathname)
+        /^\/(topic|user|direct_messages|topic_edit|profile|leaderboard)\b/i.test(u.pathname)
       ) {
         store.openUrlInReader('烧饼社区', url)
         return
@@ -243,7 +243,7 @@ function handleDidNavigate(e: any): void {
       }
       if (
         store.lockFeedToRight &&
-        /^\/(topic|user|direct_messages|topic_edit|profile)\b/i.test(u.pathname)
+        /^\/(topic|user|direct_messages|topic_edit|profile|leaderboard)\b/i.test(u.pathname)
       ) {
         const title = feedWebviewRef.value?.getTitle?.() || '烧饼社区'
         store.openUrlInReader(title, url)

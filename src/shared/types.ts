@@ -11,6 +11,7 @@ export type PureSkinId =
 
 export type NavSection =
   | 'board'
+  | 'leaderboard'
   | 'notifications'
   | 'messages'
   | 'favorites'

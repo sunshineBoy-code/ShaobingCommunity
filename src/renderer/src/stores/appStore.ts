@@ -38,6 +38,7 @@ export const LINUXSB_LOGIN = 'https://linux.sb/login'
 export const LINUXSB_PROFILE = 'https://linux.sb/profile'
 export const LINUXSB_NEW_TOPIC = 'https://linux.sb/topic_edit'
 export const LINUXSB_DM = 'https://linux.sb/direct_messages'
+export const LINUXSB_LEADERBOARD = 'https://linux.sb/leaderboard?type=points'
 
 interface CachedProfile {
   username?: string
@@ -195,10 +196,10 @@ export const useAppStore = defineStore('app', () => {
     cookieCount: 0
   })
 
-  const appVersion = ref('1.0.6')
+  const appVersion = ref('1.0.7')
   const updateState = ref<UpdateState>({
     status: 'idle',
-    currentVersion: '1.0.6'
+    currentVersion: '1.0.7'
   })
 
   const activeTab = computed(() => tabs.value.find((t) => t.key === activeTabKey.value) || null)
@@ -591,6 +592,23 @@ export const useAppStore = defineStore('app', () => {
       lastActiveAt: Date.now()
     })
     activeTabKey.value = key
+  }
+
+  function openLeaderboardInline(): void {
+    activeSection.value = 'leaderboard'
+    const existing = tabs.value.find((t) => {
+      try {
+        const u = new URL(t.url)
+        return u.origin === 'https://linux.sb' && u.pathname.startsWith('/leaderboard')
+      } catch {
+        return false
+      }
+    })
+    if (existing) {
+      activateTab(existing.key)
+      return
+    }
+    openUrlInReader('用户榜单', LINUXSB_LEADERBOARD)
   }
 
   function openSpaceItem(label: string, url: string): void {
@@ -1064,6 +1082,7 @@ export const useAppStore = defineStore('app', () => {
     openDirectMessagesInline,
     openFavoritesInline,
     openPromotionsInline,
+    openLeaderboardInline,
     openSpaceItem,
     toggleSpacePopover,
     toggleHistoryPopover,
