@@ -4,6 +4,8 @@ import { getSkinDefinition } from '../data/themes'
 
 export type PurifyPaneMode = 'feed' | 'reader' | 'promos'
 
+const purifyCssCache = new Map<string, string>()
+
 /**
  * Generates the exact CSS injected into embedded linux.sb webviews:
  * 1. If a PureSB skin is selected (`apple`, `paper`, `brutal`, `morandi`, `linear`, `vscode`),
@@ -20,6 +22,9 @@ export function buildPurifyCss(
 ): string {
   const skinDef = getSkinDefinition(skin)
   const resolvedMode: ThemeMode = skinDef.darkOnly ? 'dark' : theme
+  const cacheKey = `${pane}:${resolvedMode}:${skin}`
+  const cached = purifyCssCache.get(cacheKey)
+  if (cached) return cached
   const isDark = resolvedMode === 'dark'
 
   const commonCss = `
@@ -189,10 +194,9 @@ export function buildPurifyCss(
   }
 
   const desktopOverrideCss = `${commonCss}\n${paneCss}`
-  if (skin === 'native') {
-    return desktopOverrideCss
-  }
-  return `${pureSbCss}\n\n${desktopOverrideCss}`
+  const result = skin === 'native' ? desktopOverrideCss : `${pureSbCss}\n\n${desktopOverrideCss}`
+  purifyCssCache.set(cacheKey, result)
+  return result
 }
 
 /**

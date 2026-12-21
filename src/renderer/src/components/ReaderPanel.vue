@@ -28,7 +28,8 @@ import {
   Search,
   ChevronUp,
   ChevronDown,
-  RotateCcw
+  RotateCcw,
+  WifiOff
 } from 'lucide-vue-next'
 import { useAppStore, LINUXSB_HOME } from '../stores/appStore'
 import { buildPurifyCss, buildPurifyScript } from '../utils/sitePurifier'
@@ -38,6 +39,10 @@ const store = useAppStore()
 const webviewMap = new Map<string, any>()
 const cssKeyMap = new Map<string, string>()
 const maskingTabs = reactive<Record<string, boolean>>({})
+const failedTabs = reactive<Record<string, string>>({})
+const tabStripRef = ref<HTMLElement | null>(null)
+const draggingTabKey = ref<string | null>(null)
+let themeStaggerTimers: number[] = []
 
 // Ctrl+F Find-in-page state
 const findOpen = ref(false)
@@ -276,7 +281,37 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  for (const id of themeStaggerTimers) window.clearTimeout(id)
+  themeStaggerTimers = []
 })
+
+function handleTabStripWheel(e: WheelEvent): void {
+  const el = tabStripRef.value
+  if (!el || el.scrollWidth <= el.clientWidth) return
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    e.preventDefault()
+    el.scrollLeft += e.deltaY
+  }
+}
+
+function handleTabDragStart(key: string, e: DragEvent): void {
+  draggingTabKey.value = key
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', key)
+  }
+}
+
+function handleTabDrop(targetKey: string): void {
+  if (draggingTabKey.value && draggingTabKey.value !== targetKey) {
+    store.reorderTab(draggingTabKey.value, targetKey)
+  }
+  draggingTabKey.value = null
+}
+
+function handleTabDragEnd(): void {
+  draggingTabKey.value = null
+}
 
 function getPaneModeForTab(key: string): 'reader' | 'promos' {
   const tab = store.tabs.find((t) => t.key === key)
@@ -333,8 +368,25 @@ async function purifyWebview(key: string, el: any, replaceOldCss = false): Promi
 watch(
   [() => store.effectiveTheme, () => store.skin],
   () => {
+    for (const id of themeStaggerTimers) window.clearTimeout(id)
+    themeStaggerTimers = []
+
+    const activeKey = store.activeTabKey
+    const activeEl = activeKey ? webviewMap.get(activeKey) : null
+    if (activeKey && activeEl) {
+      void purifyWebview(activeKey, activeEl, true)
+    }
+
+    let delay = 80
     for (const [key, el] of webviewMap.entries()) {
-      void purifyWebview(key, el, true)
+      if (key === activeKey) continue
+      const timerId = window.setTimeout(() => {
+        if (webviewMap.get(key) === el) {
+          void purifyWebview(key, el, true)
+        }
+      }, delay)
+      themeStaggerTimers.push(timerId)
+      delay += 80
     }
   }
 )
@@ -365,18 +417,22 @@ function bindWebviewRef(key: string, el: any): void {
     webviewMap.delete(key)
     cssKeyMap.delete(key)
     delete maskingTabs[key]
+    delete failedTabs[key]
     return
   }
   if (webviewMap.get(key) === el) return
   webviewMap.set(key, el)
   maskingTabs[key] = true
+  delete failedTabs[key]
 
   el.addEventListener('will-navigate', () => {
     maskingTabs[key] = true
+    delete failedTabs[key]
   })
 
   el.addEventListener('dom-ready', async () => {
     cssKeyMap.delete(key)
+    delete failedTabs[key]
     try {
       el.setZoomFactor?.(store.zoomFactor)
     } catch {
@@ -388,6 +444,13 @@ function bindWebviewRef(key: string, el: any): void {
 
   el.addEventListener('did-stop-loading', () => {
     revealTabSoon(key)
+  })
+
+  el.addEventListener('did-fail-load', (e: any) => {
+    if (!e?.isMainFrame) return
+    if (Number(e.errorCode) === -3) return
+    maskingTabs[key] = false
+    failedTabs[key] = String(e.errorDescription || '网络连接异常，请检查网络或代理设置')
   })
 
   el.addEventListener('found-in-page', (e: any) => {
@@ -457,8 +520,17 @@ function handleBack(): void {
 }
 
 function handleRefreshActive(): void {
-  if (store.activeTabKey) maskingTabs[store.activeTabKey] = true
+  if (store.activeTabKey) {
+    maskingTabs[store.activeTabKey] = true
+    delete failedTabs[store.activeTabKey]
+  }
   getActiveWebview()?.reload?.()
+}
+
+function handleRetryTab(key: string): void {
+  delete failedTabs[key]
+  maskingTabs[key] = true
+  webviewMap.get(key)?.reload?.()
 }
 
 function handleOpenExternal(): void {
@@ -488,17 +560,21 @@ function handleClose(): void {
     <header
       class="drag-region flex h-11 shrink-0 items-center justify-between border-b border-lindo-border bg-lindo-bg px-2.5"
     >
-      <!-- Multi Tabs (Middle-click to close, Right-click for Pin & Batch Close) -->
+      <!-- Multi Tabs (Middle-click to close, Right-click for Pin & Batch Close, Drag to reorder, Wheel to scroll) -->
       <div
+        ref="tabStripRef"
         class="no-drag flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-2"
+        @wheel="handleTabStripWheel"
         @contextmenu.prevent="openTabContextMenu($event, null)"
       >
         <button
           v-for="tab in store.tabs"
           :key="tab.key"
+          draggable="true"
           class="group flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition"
           :class="[
             tab.pinned ? 'max-w-[140px]' : 'max-w-[220px]',
+            draggingTabKey === tab.key ? 'opacity-50' : '',
             store.activeTabKey === tab.key
               ? 'border-lindo-border bg-lindo-card font-semibold text-zinc-900 dark:text-zinc-100'
               : tab.sleeping
@@ -507,14 +583,18 @@ function handleClose(): void {
           ]"
           :title="
             tab.pinned
-              ? `${tab.title}（已固定 · 右键可取消固定）`
+              ? `${tab.title}（已固定 · 拖拽排序 · 右键可取消固定）`
               : tab.sleeping
                 ? `${tab.title}（已自动休眠释放内存 · 点击唤醒，中键关闭）`
-                : `${tab.title}（中键关闭 · 右键可固定或批量关闭）`
+                : `${tab.title}（拖拽排序 · 中键关闭 · 右键可固定或批量关闭）`
           "
           @click="store.activateTab(tab.key)"
           @auxclick.middle.prevent="store.closeTab(tab.key, false)"
           @contextmenu.prevent.stop="openTabContextMenu($event, tab.key)"
+          @dragstart="handleTabDragStart(tab.key, $event)"
+          @dragover.prevent
+          @drop.prevent="handleTabDrop(tab.key)"
+          @dragend="handleTabDragEnd"
         >
           <Pin v-if="tab.pinned" class="h-3 w-3 shrink-0 text-lindo-accent" />
           <Moon v-else-if="tab.sleeping" class="h-3 w-3 shrink-0 text-zinc-400" />
@@ -768,6 +848,23 @@ function handleClose(): void {
           partition="persist:linuxsb"
           class="h-full w-full bg-lindo-panel"
         />
+        <div
+          v-if="!tab.sleeping && failedTabs[tab.key]"
+          class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-lindo-panel px-6 text-center"
+        >
+          <WifiOff class="h-9 w-9 text-zinc-400" />
+          <div class="space-y-1">
+            <div class="text-sm font-bold text-zinc-900 dark:text-zinc-100">页面加载失败</div>
+            <div class="max-w-sm break-all text-xs text-zinc-400">{{ failedTabs[tab.key] }}</div>
+          </div>
+          <button
+            class="flex items-center gap-1.5 rounded-xl bg-lindo-accent px-4 py-2 text-xs font-bold text-lindo-accentFg transition hover:opacity-90"
+            @click="handleRetryTab(tab.key)"
+          >
+            <RefreshCw class="h-3.5 w-3.5" />
+            <span>重新加载</span>
+          </button>
+        </div>
         <div
           v-if="!tab.sleeping"
           class="pointer-events-none absolute inset-0 flex items-center justify-center bg-lindo-panel transition-opacity duration-150"

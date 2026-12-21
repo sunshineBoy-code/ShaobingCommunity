@@ -124,6 +124,10 @@ function loadSavedTabs(shouldRestore: boolean): { tabs: ReaderTab[]; activeKey: 
       raw.activeKey && list.some((t) => t.key === raw.activeKey)
         ? raw.activeKey
         : list[list.length - 1]?.key || ''
+    // Lazy-load non-active, non-pinned restored tabs to avoid a startup webview storm
+    for (const t of list) {
+      t.sleeping = t.key !== activeKey && !t.pinned
+    }
     return { tabs: list, activeKey }
   } catch {
     return { tabs: [], activeKey: '' }
@@ -157,7 +161,8 @@ export const useAppStore = defineStore('app', () => {
   const radarConfig = ref<RadarConfig>({
     enabled: false,
     intervalMinutes: 2,
-    keywords: ['随机红包', '抽奖中', 'Claude', 'VPS', '100%可用']
+    keywords: ['随机红包', '抽奖中', 'Claude', 'VPS', '100%可用'],
+    excludeKeywords: []
   })
   const radarHits = ref<RadarHit[]>([])
   const radarScanning = ref(false)
@@ -196,10 +201,10 @@ export const useAppStore = defineStore('app', () => {
     cookieCount: 0
   })
 
-  const appVersion = ref('1.0.7')
+  const appVersion = ref('1.0.8')
   const updateState = ref<UpdateState>({
     status: 'idle',
-    currentVersion: '1.0.7'
+    currentVersion: '1.0.8'
   })
 
   const activeTab = computed(() => tabs.value.find((t) => t.key === activeTabKey.value) || null)
@@ -743,6 +748,27 @@ export const useAppStore = defineStore('app', () => {
     activateTab(tabs.value[nextIdx].key)
   }
 
+  function activateTabByIndex(oneBasedIndex: number): void {
+    if (tabs.value.length === 0) return
+    const targetIdx =
+      oneBasedIndex >= 9
+        ? tabs.value.length - 1
+        : Math.min(tabs.value.length - 1, Math.max(0, oneBasedIndex - 1))
+    const target = tabs.value[targetIdx]
+    if (target) activateTab(target.key)
+  }
+
+  function reorderTab(fromKey: string, toKey: string): void {
+    if (!fromKey || !toKey || fromKey === toKey) return
+    const fromIdx = tabs.value.findIndex((t) => t.key === fromKey)
+    const toIdx = tabs.value.findIndex((t) => t.key === toKey)
+    if (fromIdx === -1 || toIdx === -1) return
+    // Keep pinned and unpinned groups cleanly separated
+    if (Boolean(tabs.value[fromIdx].pinned) !== Boolean(tabs.value[toIdx].pinned)) return
+    const [moved] = tabs.value.splice(fromIdx, 1)
+    tabs.value.splice(toIdx, 0, moved)
+  }
+
   function closeLeftTabs(key: string): void {
     const idx = tabs.value.findIndex((t) => t.key === key)
     if (idx <= 0) return
@@ -951,6 +977,9 @@ export const useAppStore = defineStore('app', () => {
     await window.shaobing.installUpdate()
   }
 
+  let authIntervalId: number | null = null
+  let sleepIntervalId: number | null = null
+
   async function init(): Promise<void> {
     applyThemeToDom()
     if (!window.shaobing) return
@@ -997,10 +1026,12 @@ export const useAppStore = defineStore('app', () => {
     })
 
     await refreshAuthStatus()
-    window.setInterval(() => {
+    if (authIntervalId !== null) window.clearInterval(authIntervalId)
+    if (sleepIntervalId !== null) window.clearInterval(sleepIntervalId)
+    authIntervalId = window.setInterval(() => {
       void refreshAuthStatus()
     }, 60000)
-    window.setInterval(() => {
+    sleepIntervalId = window.setInterval(() => {
       runTabSleepSweep()
     }, 30000)
   }
@@ -1093,6 +1124,8 @@ export const useAppStore = defineStore('app', () => {
     closeTab,
     reopenLastClosedTab,
     switchTabByOffset,
+    activateTabByIndex,
+    reorderTab,
     closeLeftTabs,
     closeRightTabs,
     closeOtherTabs,

@@ -6,6 +6,7 @@ import {
   Menu,
   nativeTheme,
   Notification,
+  powerMonitor,
   shell
 } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
@@ -477,6 +478,7 @@ if (gotSingleLock) {
           else if (key === 't' && input.shift) action = 'reopen-tab'
           else if (key === 'h' && !input.shift) action = 'toggle-history'
           else if (key === 'tab') action = input.shift ? 'prev-tab' : 'next-tab'
+          else if (!input.shift && /^[1-9]$/.test(key)) action = `tab-index-${key}`
           if (action) {
             event.preventDefault()
             windowManager?.sendToRenderer('shaobing:shortcut', action)
@@ -516,6 +518,13 @@ if (gotSingleLock) {
     applyStealthFromConfig()
     radar.init()
     updater.scheduleStartupCheck()
+
+    powerMonitor.on('suspend', () => {
+      radar?.pause()
+    })
+    powerMonitor.on('resume', () => {
+      radar?.resume()
+    })
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {

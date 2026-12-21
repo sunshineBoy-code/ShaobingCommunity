@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useAppStore } from './stores/appStore'
 import NavRail from './components/NavRail.vue'
 import FeedPanel from './components/FeedPanel.vue'
 import ReaderPanel from './components/ReaderPanel.vue'
-import ThemeUpdateModal from './components/ThemeUpdateModal.vue'
 import MySpacePopover from './components/MySpacePopover.vue'
 import HistoryPopover from './components/HistoryPopover.vue'
 import DownloadToast from './components/DownloadToast.vue'
+
+const ThemeUpdateModal = defineAsyncComponent(() => import('./components/ThemeUpdateModal.vue'))
 
 const FEED_WIDTH_KEY = 'shaobing:feed_width'
 const DEFAULT_FEED_WIDTH = 430
@@ -28,7 +29,15 @@ function loadSavedFeedWidth(): number {
 }
 
 const store = useAppStore()
+const hasLoadedSettingsModal = ref(false)
 const feedWidth = ref(loadSavedFeedWidth())
+
+watch(
+  () => store.settingsModalOpen,
+  (open) => {
+    if (open) hasLoadedSettingsModal.value = true
+  }
+)
 const isResizing = ref(false)
 const feedWrapRef = ref<HTMLElement | null>(null)
 const splitterRef = ref<HTMLElement | null>(null)
@@ -178,6 +187,14 @@ function handleShortcutAction(action: string): void {
     case 'prev-tab':
       store.switchTabByOffset(-1)
       break
+    default:
+      if (action.startsWith('tab-index-')) {
+        const idx = Number(action.slice('tab-index-'.length))
+        if (Number.isFinite(idx) && idx >= 1 && idx <= 9) {
+          store.activateTabByIndex(idx)
+        }
+      }
+      break
   }
 }
 
@@ -215,6 +232,9 @@ function handleGlobalKeydown(e: KeyboardEvent): void {
   } else if (e.key === '0') {
     e.preventDefault()
     store.resetZoom()
+  } else if (!e.shiftKey && /^[1-9]$/.test(e.key)) {
+    e.preventDefault()
+    store.activateTabByIndex(Number(e.key))
   }
 }
 
@@ -302,7 +322,7 @@ onUnmounted(() => {
     <!-- Bottom-Right Download Progress & Completion Toasts -->
     <DownloadToast />
 
-    <!-- PureSB Theme Switcher, General Settings, Radar, Boss Key & Auto-Update Modal -->
-    <ThemeUpdateModal />
+    <!-- PureSB Theme Switcher, General Settings, Radar, Boss Key & Auto-Update Modal (lazy-loaded) -->
+    <ThemeUpdateModal v-if="hasLoadedSettingsModal || store.settingsModalOpen" />
   </main>
 </template>

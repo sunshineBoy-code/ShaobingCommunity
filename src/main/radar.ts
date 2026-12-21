@@ -9,8 +9,11 @@ import type { MainWindowManager } from './windowManager'
 const DEFAULT_RADAR_CONFIG: RadarConfig = {
   enabled: false,
   intervalMinutes: 2,
-  keywords: ['随机红包', '抽奖中', 'Claude', 'VPS', '100%可用']
+  keywords: ['随机红包', '抽奖中', 'Claude', 'VPS', '100%可用'],
+  excludeKeywords: []
 }
+
+const MAX_SEEN_TOPIC_IDS = 500
 
 interface ParsedTopic {
   topicId: string
@@ -86,6 +89,8 @@ export class TopicRadarManager {
   private seenTopicIds = new Set<string>()
   private baselineSeeded = false
   private timer: NodeJS.Timeout | null = null
+  private resumeTimer: NodeJS.Timeout | null = null
+  private paused = false
   private scanning = false
 
   constructor(windowManager: MainWindowManager, onShowWindow: () => void) {
@@ -108,7 +113,13 @@ export class TopicRadarManager {
                 .map((k) => String(k || '').trim())
                 .filter(Boolean)
                 .slice(0, 30)
-            : [...DEFAULT_RADAR_CONFIG.keywords]
+            : [...DEFAULT_RADAR_CONFIG.keywords],
+          excludeKeywords: Array.isArray(parsed.excludeKeywords)
+            ? parsed.excludeKeywords
+                .map((k) => String(k || '').trim())
+                .filter(Boolean)
+                .slice(0, 30)
+            : []
         }
       }
     } catch {
@@ -167,7 +178,8 @@ export class TopicRadarManager {
     return {
       enabled: this.config.enabled,
       intervalMinutes: this.config.intervalMinutes,
-      keywords: [...this.config.keywords]
+      keywords: [...this.config.keywords],
+      excludeKeywords: [...(this.config.excludeKeywords || [])]
     }
   }
 
@@ -185,10 +197,19 @@ export class TopicRadarManager {
       )
     ).slice(0, 30)
 
+    const uniqueExcludes = Array.from(
+      new Set(
+        (Array.isArray(next.excludeKeywords) ? next.excludeKeywords : [])
+          .map((k) => String(k || '').trim())
+          .filter(Boolean)
+      )
+    ).slice(0, 30)
+
     this.config = {
       enabled: Boolean(next.enabled),
       intervalMinutes: this.clampInterval(next.intervalMinutes),
-      keywords: uniqueKeywords
+      keywords: uniqueKeywords,
+      excludeKeywords: uniqueExcludes
     }
     this.saveConfig()
     this.reschedule()
@@ -211,11 +232,48 @@ export class TopicRadarManager {
       clearInterval(this.timer)
       this.timer = null
     }
-    if (!this.config.enabled) return
+    if (!this.config.enabled || this.paused) return
     const ms = this.config.intervalMinutes * 60 * 1000
     this.timer = setInterval(() => {
       void this.scan(false, false)
     }, ms)
+  }
+
+  public pause(): void {
+    this.paused = true
+    if (this.timer) {
+      clearInterval(this.timer)
+      this.timer = null
+    }
+    if (this.resumeTimer) {
+      clearTimeout(this.resumeTimer)
+      this.resumeTimer = null
+    }
+  }
+
+  public resume(): void {
+    if (!this.paused) return
+    this.paused = false
+    this.reschedule()
+    if (this.config.enabled) {
+      this.resumeTimer = setTimeout(() => {
+        this.resumeTimer = null
+        void this.scan(false, false)
+      }, 5000)
+    }
+  }
+
+  private rememberTopicId(topicId: string): void {
+    this.seenTopicIds.add(topicId)
+    if (this.seenTopicIds.size > MAX_SEEN_TOPIC_IDS) {
+      const excess = this.seenTopicIds.size - MAX_SEEN_TOPIC_IDS
+      let removed = 0
+      for (const oldId of this.seenTopicIds) {
+        this.seenTopicIds.delete(oldId)
+        removed += 1
+        if (removed >= excess) break
+      }
+    }
   }
 
   private notifyHit(hit: RadarHit, extraCount = 0): void {
@@ -283,20 +341,27 @@ export class TopicRadarManager {
       if (topics.length === 0) return
 
       if (seedOnly || (!this.baselineSeeded && !isManual)) {
-        for (const t of topics) this.seenTopicIds.add(t.topicId)
+        for (const t of topics) this.rememberTopicId(t.topicId)
         this.baselineSeeded = true
         return
       }
 
+      const excludeLower = (this.config.excludeKeywords || [])
+        .map((k) => k.trim().toLowerCase())
+        .filter((k) => k.length > 0)
       const existingHitUrls = new Set(this.hits.map((h) => h.topicUrl))
       const freshMatches: RadarHit[] = []
 
       for (const topic of topics) {
         const alreadySeen = this.seenTopicIds.has(topic.topicId)
-        this.seenTopicIds.add(topic.topicId)
+        this.rememberTopicId(topic.topicId)
 
         if (!isManual && alreadySeen) continue
         if (existingHitUrls.has(topic.url)) continue
+
+        if (excludeLower.length > 0 && excludeLower.some((ex) => topic.searchText.includes(ex))) {
+          continue
+        }
 
         const matchedKeyword = keywords.find((kw) =>
           topic.searchText.includes(kw.toLowerCase())
@@ -333,6 +398,10 @@ export class TopicRadarManager {
     if (this.timer) {
       clearInterval(this.timer)
       this.timer = null
+    }
+    if (this.resumeTimer) {
+      clearTimeout(this.resumeTimer)
+      this.resumeTimer = null
     }
   }
 }

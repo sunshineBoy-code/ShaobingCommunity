@@ -20,6 +20,8 @@ const DEFAULT_RUNTIME: RuntimeConfig = {
   gpuCrashCount: 0
 }
 
+let cachedRuntimeConfig: RuntimeConfig | null = null
+
 function clampOpacity(raw: unknown): number {
   const n = Number(raw)
   if (!Number.isFinite(n)) return 1
@@ -64,11 +66,14 @@ export function writeCrashLog(category: string, detail: unknown): void {
 }
 
 export function loadRuntimeConfig(): RuntimeConfig {
+  if (cachedRuntimeConfig) {
+    return { ...cachedRuntimeConfig }
+  }
   try {
     const file = getRuntimeConfigPath()
     if (existsSync(file)) {
       const parsed = JSON.parse(readFileSync(file, 'utf-8')) as Partial<RuntimeConfig>
-      return {
+      cachedRuntimeConfig = {
         disableHardwareAcceleration: Boolean(parsed.disableHardwareAcceleration),
         closeToTray: Boolean(parsed.closeToTray),
         desktopNotifications:
@@ -93,11 +98,13 @@ export function loadRuntimeConfig(): RuntimeConfig {
             : DEFAULT_RUNTIME.tabSleepMinutes,
         gpuCrashCount: Number(parsed.gpuCrashCount || 0)
       }
+      return { ...cachedRuntimeConfig }
     }
   } catch {
     // ignore
   }
-  return { ...DEFAULT_RUNTIME }
+  cachedRuntimeConfig = { ...DEFAULT_RUNTIME }
+  return { ...cachedRuntimeConfig }
 }
 
 export function saveRuntimeConfig(next: Partial<RuntimeConfig>): RuntimeConfig {
@@ -116,12 +123,13 @@ export function saveRuntimeConfig(next: Partial<RuntimeConfig>): RuntimeConfig {
         ? clampSleepMinutes(next.tabSleepMinutes)
         : prev.tabSleepMinutes
   }
+  cachedRuntimeConfig = { ...merged }
   try {
     writeFileSync(getRuntimeConfigPath(), JSON.stringify(merged, null, 2), 'utf-8')
   } catch {
     // ignore
   }
-  return merged
+  return { ...merged }
 }
 
 export function toPublicPreferences(cfg: RuntimeConfig): AppPreferences {

@@ -95,6 +95,7 @@ export interface RadarConfig {
   enabled: boolean
   intervalMinutes: number
   keywords: string[]
+  excludeKeywords?: string[]
 }
 
 export interface RadarHit {

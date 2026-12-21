@@ -42,10 +42,12 @@ const isRecordingKey = ref(false)
 const bossKeyFeedback = ref('')
 const bossKeyFeedbackOk = ref(true)
 const newRadarKeyword = ref('')
+const newRadarExclude = ref('')
 const disguiseDraft = ref('')
 
 const BOSS_KEY_PRESETS = ['Alt+Q', 'Ctrl+Shift+H', 'Alt+W', 'Ctrl+Alt+B', 'F9']
 const RADAR_PRESETS = ['随机红包', '抽奖中', '发卡中', '100%可用', 'Claude', 'VPS', 'Gemini']
+const RADAR_EXCLUDE_PRESETS = ['求购', '已出', '已结束', '失效']
 const RADAR_INTERVALS = [1, 2, 5, 10]
 const DISGUISE_PRESETS = ['系统设置', '文档阅读器', '工作笔记', '代码审查']
 const OPACITY_PRESETS = [0.6, 0.8, 0.9, 1]
@@ -91,6 +93,29 @@ async function handleRemoveRadarKeyword(kw: string): Promise<void> {
   await store.saveRadarConfig({
     ...store.radarConfig,
     keywords: store.radarConfig.keywords.filter((k) => k !== kw)
+  })
+}
+
+async function handleAddRadarExclude(raw?: string): Promise<void> {
+  const kw = (raw ?? newRadarExclude.value).trim()
+  if (!kw) return
+  const current = store.radarConfig.excludeKeywords || []
+  if (current.some((k) => k.toLowerCase() === kw.toLowerCase())) {
+    if (!raw) newRadarExclude.value = ''
+    return
+  }
+  await store.saveRadarConfig({
+    ...store.radarConfig,
+    excludeKeywords: [...current, kw]
+  })
+  if (!raw) newRadarExclude.value = ''
+}
+
+async function handleRemoveRadarExclude(kw: string): Promise<void> {
+  const current = store.radarConfig.excludeKeywords || []
+  await store.saveRadarConfig({
+    ...store.radarConfig,
+    excludeKeywords: current.filter((k) => k !== kw)
   })
 }
 
@@ -750,6 +775,66 @@ onUnmounted(() => {
                   :key="preset"
                   class="rounded-md border border-lindo-border bg-lindo-card px-2 py-0.5 text-[10.5px] text-zinc-500 transition hover:border-lindo-accent/50 hover:text-lindo-accent dark:text-zinc-400"
                   @click="handleAddRadarKeyword(preset)"
+                >
+                  + {{ preset }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Exclude Keywords -->
+            <div class="space-y-2 rounded-xl border border-lindo-border bg-lindo-rail/40 p-3.5">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">
+                  排除关键词（{{ (store.radarConfig.excludeKeywords || []).length }}）
+                </span>
+                <span class="text-[11px] text-zinc-400">包含任一排除词的帖子将自动跳过</span>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <span
+                  v-for="kw in store.radarConfig.excludeKeywords || []"
+                  :key="kw"
+                  class="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-400"
+                >
+                  <span>{{ kw }}</span>
+                  <button
+                    class="rounded-full p-0.5 hover:bg-rose-500/20"
+                    @click="handleRemoveRadarExclude(kw)"
+                  >
+                    <X class="h-2.5 w-2.5" />
+                  </button>
+                </span>
+                <span
+                  v-if="(store.radarConfig.excludeKeywords || []).length === 0"
+                  class="text-[11px] text-zinc-400"
+                >
+                  未设置排除词（可过滤「求购」「已出」等干扰帖）
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <input
+                  v-model="newRadarExclude"
+                  type="text"
+                  placeholder="输入排除词回车添加（如 求购、已出）..."
+                  class="flex-1 rounded-xl border border-lindo-border bg-lindo-bg px-3 py-1.5 text-xs outline-none focus:border-lindo-accent"
+                  @keydown.enter.prevent="handleAddRadarExclude()"
+                />
+                <button
+                  class="rounded-xl border border-lindo-border bg-lindo-card px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-400 hover:text-rose-400 dark:text-zinc-200"
+                  @click="handleAddRadarExclude()"
+                >
+                  + 排除
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span class="text-[10.5px] text-zinc-400">常用排除：</span>
+                <button
+                  v-for="preset in RADAR_EXCLUDE_PRESETS"
+                  :key="preset"
+                  class="rounded-md border border-lindo-border bg-lindo-card px-2 py-0.5 text-[10.5px] text-zinc-500 transition hover:border-rose-400/60 hover:text-rose-400 dark:text-zinc-400"
+                  @click="handleAddRadarExclude(preset)"
                 >
                   + {{ preset }}
                 </button>

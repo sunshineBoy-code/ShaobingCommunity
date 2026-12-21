@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RefreshCw, ArrowLeft, SlidersHorizontal, Link2, Search, X } from 'lucide-vue-next'
+import { RefreshCw, ArrowLeft, SlidersHorizontal, Link2, Search, X, WifiOff } from 'lucide-vue-next'
 import { useAppStore, LINUXSB_HOME } from '../stores/appStore'
 import { FEED_SORT_TABS } from '../data/mockData'
 import { buildPurifyCss, buildPurifyScript } from '../utils/sitePurifier'
@@ -12,6 +12,7 @@ const searchText = ref('')
 const searchHint = ref('')
 const isLoading = ref(true)
 const isMaskVisible = ref(true)
+const loadError = ref('')
 const currentFeedUrl = ref(LINUXSB_HOME)
 let insertedCssKey = ''
 let maskFallbackTimer: number | null = null
@@ -257,6 +258,7 @@ function handleDidNavigate(e: any): void {
 
 async function handleDomReady(): Promise<void> {
   insertedCssKey = ''
+  loadError.value = ''
   try {
     feedWebviewRef.value?.setZoomFactor?.(store.zoomFactor)
   } catch {
@@ -270,11 +272,20 @@ async function handleDomReady(): Promise<void> {
 
 function handleStartLoading(): void {
   isLoading.value = true
+  loadError.value = ''
 }
 
 function handleStopLoading(): void {
   isLoading.value = false
   hideMaskSoon()
+}
+
+function handleFailLoad(e: any): void {
+  if (!e?.isMainFrame) return
+  if (Number(e.errorCode) === -3) return
+  isLoading.value = false
+  hideMaskSoon()
+  loadError.value = String(e.errorDescription || '网络连接异常，请检查网络或代理设置')
 }
 
 function handleBack(): void {
@@ -414,6 +425,7 @@ onMounted(() => {
   wv.addEventListener('console-message', handleConsoleMessage)
   wv.addEventListener('did-navigate', handleDidNavigate)
   wv.addEventListener('did-navigate-in-page', handleDidNavigate)
+  wv.addEventListener('did-fail-load', handleFailLoad)
 })
 
 onUnmounted(() => {
@@ -427,6 +439,7 @@ onUnmounted(() => {
   wv.removeEventListener('console-message', handleConsoleMessage)
   wv.removeEventListener('did-navigate', handleDidNavigate)
   wv.removeEventListener('did-navigate-in-page', handleDidNavigate)
+  wv.removeEventListener('did-fail-load', handleFailLoad)
 })
 </script>
 
@@ -551,6 +564,24 @@ onUnmounted(() => {
         partition="persist:linuxsb"
         class="h-full w-full flex-1 bg-lindo-bg"
       />
+
+      <div
+        v-if="loadError"
+        class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-lindo-bg px-6 text-center"
+      >
+        <WifiOff class="h-8 w-8 text-zinc-400" />
+        <div class="space-y-1">
+          <div class="text-xs font-bold text-zinc-900 dark:text-zinc-100">帖子列表加载失败</div>
+          <div class="max-w-[260px] break-all text-[11px] text-zinc-400">{{ loadError }}</div>
+        </div>
+        <button
+          class="flex items-center gap-1.5 rounded-xl bg-lindo-accent px-3.5 py-1.5 text-xs font-bold text-lindo-accentFg transition hover:opacity-90"
+          @click="handleReload"
+        >
+          <RefreshCw class="h-3.5 w-3.5" />
+          <span>重新加载</span>
+        </button>
+      </div>
 
       <div
         class="pointer-events-none absolute inset-0 flex items-center justify-center bg-lindo-bg transition-opacity duration-150"
