@@ -84,18 +84,18 @@ function buildFeedRuntimeScript(lockRight: boolean): string {
           const cardText = (card.innerText || card.textContent || '').replace(/\\s+/g, ' ').trim();
           const metrics = [];
           const patterns = [
-            { label: '积分', re: /(?:我的)?积分[：:\\s]*([\\d,]+(?:\\.\\d+)?)/ },
-            { label: '烧饼', re: /(?:我的)?烧饼[：:\\s]*([\\d,]+(?:\\.\\d+)?)/ },
+            { label: '积分', re: /(?:我的)?积分[：:\\s]*([\\d,]+(?:\\.\\d+)?(?:\\s*[KMBWkmbw万千亿](?![A-Za-z]))?\\+?)/ },
+            { label: '烧饼', re: /(?:我的)?烧饼[：:\\s]*([\\d,]+(?:\\.\\d+)?(?:\\s*[KMBWkmbw万千亿](?![A-Za-z]))?\\+?)/ },
             { label: '活跃度', re: /(?:社区)?活跃(?:度)?[：:\\s]*([A-Za-z0-9.,+%]+)/ },
             { label: '等级', re: /(Lv\\.?\\s*\\d+|等级[：:\\s]*\\d+)/i },
-            { label: '主题', re: /主题[：:\\s]*([\\d,]+)/ },
-            { label: '回帖', re: /回帖[：:\\s]*([\\d,]+)/ }
+            { label: '主题', re: /主题[：:\\s]*([\\d,]+(?:\\.\\d+)?(?:\\s*[KMBWkmbw万千亿](?![A-Za-z]))?\\+?)/ },
+            { label: '回帖', re: /回帖[：:\\s]*([\\d,]+(?:\\.\\d+)?(?:\\s*[KMBWkmbw万千亿](?![A-Za-z]))?\\+?)/ }
           ];
           patterns.forEach(({ label, re }) => {
             const m = cardText.match(re);
             if (m && m[1]) {
               const link = spaceLinks.find((l) => l.label.includes(label));
-              metrics.push({ label, value: m[1].replace(/^等级[：:\\s]*/, 'Lv.'), url: link ? link.url : '' });
+              metrics.push({ label, value: m[1].replace(/\\s+/g, '').replace(/^等级[：:\\s]*/, 'Lv.'), url: link ? link.url : '' });
             }
           });
           if (metrics.length > 0) {

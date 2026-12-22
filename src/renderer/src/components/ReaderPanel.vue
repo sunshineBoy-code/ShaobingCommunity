@@ -478,14 +478,14 @@ const ASSET_SCRAPE_SCRIPT = `
       const text = (document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 4000);
       const metrics = [];
       const rules = [
-        { label: '积分', re: /(?:当前|我的|总)?积分[：:\\s]*([\\d,]+(?:\\.\\d+)?)/ },
-        { label: '烧饼', re: /(?:当前|我的)?烧饼(?:余额)?[：:\\s]*([\\d,]+(?:\\.\\d+)?)/ },
+        { label: '积分', re: /(?:当前|我的|总)?积分[：:\\s]*([\\d,]+(?:\\.\\d+)?(?:\\s*[KMBWkmbw万千亿](?![A-Za-z]))?\\+?)/ },
+        { label: '烧饼', re: /(?:当前|我的)?烧饼(?:余额)?[：:\\s]*([\\d,]+(?:\\.\\d+)?(?:\\s*[KMBWkmbw万千亿](?![A-Za-z]))?\\+?)/ },
         { label: '活跃度', re: /(?:社区)?活跃(?:度)?[：:\\s]*([A-Za-z0-9.,+%]+)/ }
       ];
       rules.forEach(({ label, re }) => {
         const m = text.match(re);
         if (m && m[1]) {
-          metrics.push({ label, value: m[1], url: location.href });
+          metrics.push({ label, value: m[1].replace(/\\s+/g, ''), url: location.href });
         }
       });
       if (metrics.length > 0) {

@@ -1,6 +1,6 @@
 {
   "name": "shaobing-desktop",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "烧饼社区 — LINUX.SB 桌面客户端（内置 PureSB 多主题与自动更新）",
   "main": "./out/main/index.js",
   "author": "Shaobing Community",
